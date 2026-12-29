@@ -1,0 +1,141 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-rail: var(--bg-rail);
+  --color-elevated: var(--bg-elevated);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-ink-primary: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-on-accent: var(--ink-on-accent);
+  --color-voice: var(--accent-voice);
+  --color-voice-hover: var(--accent-voice-hover);
+  --color-voice-active: var(--accent-voice-active);
+  --color-voice-soft: var(--accent-voice-soft);
+  --color-voice-border: var(--accent-voice-border);
+  --color-warn: var(--signal-warn);
+  --color-warn-ink: var(--signal-warn-ink);
+  --color-warn-soft: var(--signal-warn-soft);
+  --color-warn-border: var(--signal-warn-border);
+  --color-danger: var(--signal-danger);
+  --color-danger-ink: var(--signal-danger-ink);
+  --color-danger-soft: var(--signal-danger-soft);
+  --color-danger-border: var(--signal-danger-border);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+html,
+body {
+  overflow-x: clip;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: var(--accent-voice-soft);
+  color: var(--ink-primary);
+}
+
+input,
+textarea,
+select {
+  caret-color: var(--accent-voice);
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+/* Tabular numerals for aligned quantities, prices, deltas */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Instant accessible keyboard focus */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2.5px solid var(--accent-voice);
+  outline-offset: 2px;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+  border-radius: var(--radius-pill);
+}
+
+/* Voice Dock Press & Undo Drain Animations (transform/opacity only) */
+.voice-pressable {
+  transition: transform var(--dur-fast) var(--ease-out-expo),
+    background-color var(--dur-fast) var(--ease-out-expo),
+    box-shadow var(--dur-fast) var(--ease-out-expo);
+}
+
+.voice-pressable:active {
+  transform: scale(0.96);
+}
+
+.interactive-surface {
+  transition: background-color var(--dur-fast) var(--ease-out-expo),
+    border-color var(--dur-fast) var(--ease-out-expo),
+    color var(--dur-fast) var(--ease-out-expo),
+    transform var(--dur-fast) var(--ease-out-expo);
+}
+
+@keyframes undoDrain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.undo-drain-bar {
+  transform-origin: left center;
+  animation: undoDrain 10s linear forwards;
+}
+
+@keyframes mapHighlightPulse {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.map-highlight-pulse {
+  animation: mapHighlightPulse 420ms var(--ease-out-expo) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-pressable,
+  .interactive-surface,
+  .undo-drain-bar,
+  .map-highlight-pulse {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,61 @@
+:root {
+  /* Core Palette — Tactile Daylight Ledger */
+  --bg-canvas: #F6F8F6;
+  --bg-surface: #FFFFFF;
+  --bg-rail: #ECF1ED;
+  --bg-elevated: #FAFCFA;
+  --border-subtle: #DDE5DF;
+  --border-strong: #C2D0C7;
+
+  /* Ink Hierarchy (AAA primary, AA+ secondary) */
+  --ink-primary: #101C16;
+  --ink-secondary: #2D4036;
+  --ink-muted: #4E6157;
+  --ink-on-accent: #FFFFFF;
+
+  /* Voice Primary — Bangladeshi Bottle Emerald */
+  --accent-voice: #0F7A4D;
+  --accent-voice-hover: #0B613C;
+  --accent-voice-active: #084E30;
+  --accent-voice-soft: #E3F4EC;
+  --accent-voice-border: #A7DAC1;
+
+  /* Semantic Signals — Baki / Low / Uncertain & Undo / Stockout */
+  --signal-warn: #B45309;
+  --signal-warn-ink: #78350F;
+  --signal-warn-soft: #FEF3C7;
+  --signal-warn-border: #F5D08A;
+
+  --signal-danger: #C8322B;
+  --signal-danger-ink: #8C1D18;
+  --signal-danger-soft: #FEECEB;
+  --signal-danger-border: #F4B8B4;
+
+  /* Typography */
+  --font-sans: var(--font-hind-siliguri), var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Fixed Operate Type Scale */
+  --text-xs: 0.8125rem;   /* 13px */
+  --text-sm: 0.9375rem;   /* 15px */
+  --text-base: 1rem;      /* 16px floor on mobile */
+  --text-lg: 1.125rem;    /* 18px */
+  --text-xl: 1.375rem;    /* 22px */
+  --text-2xl: 1.75rem;    /* 28px */
+
+  /* Radii — consistent per nesting tier */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 9999px;
+
+  /* Elevation — declared once (border OR soft offset shadow, never both heavy) */
+  --shadow-dock: 0 10px 28px -8px rgba(15, 122, 77, 0.34), 0 3px 8px -2px rgba(16, 28, 22, 0.08);
+  --shadow-sheet: 0 18px 42px -12px rgba(16, 28, 22, 0.16);
+  --shadow-float: 0 8px 22px -6px rgba(16, 28, 22, 0.12);
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+}
