@@ -45,7 +45,7 @@
   --signal-danger-border: #F5C2C2;
 
   /* Typography */
-  --font-display: var(--font-noto-serif-bn), var(--font-newsreader), Georgia, serif;
+  --font-display: var(--font-noto-serif-bn), var(--font-lora), Georgia, serif;
   --font-sans: var(--font-hind-siliguri), var(--font-jakarta), system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 

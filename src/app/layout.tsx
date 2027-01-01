@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import {
   Hind_Siliguri,
-  Newsreader,
+  Lora,
   Noto_Serif_Bengali,
   Plus_Jakarta_Sans,
 } from "next/font/google";
@@ -23,10 +23,9 @@ const plusJakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
-const newsreader = Newsreader({
+const lora = Lora({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-newsreader",
+  variable: "--font-lora",
   display: "swap",
 });
 
@@ -63,7 +62,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="bn"
-      className={`${hindSiliguri.variable} ${plusJakarta.variable} ${newsreader.variable} ${notoSerifBengali.variable}`}
+      className={`${hindSiliguri.variable} ${plusJakarta.variable} ${lora.variable} ${notoSerifBengali.variable}`}
     >
       <body>
         <ShopProvider>

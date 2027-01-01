@@ -15,6 +15,6 @@ Inspired by sunlit editorial serenity (cerulean sky, soft clouds, golden Bengal 
   - `--signal-danger: #C53030` (`ink: #8C1C1C`, `soft: #FEEEEE`, `border: #F5C2C2`) — Stockout / Undo
   - `--earth-deep: #211B13` (`hover: #33291D`) — Warm Earth Undo Toast / Primary Contrast Pill / Showcase Footer
 - **Typography:**
-  - **Display Serif (`--font-display`):** `Newsreader` + `Noto Serif Bengali` — serene editorial headlines only (zero single-word italics, zero ALL-CAPS eyebrows).
+  - **Display Serif (`--font-display`):** `Lora` + `Noto Serif Bengali` — serene editorial headlines only (zero single-word italics, zero ALL-CAPS eyebrows).
   - **UI & Table Sans (`--font-sans`):** `Hind Siliguri` + `Plus Jakarta Sans` — crisp 16px floor, `tabular-nums` on every quantity, `৳` price, and stock delta.
 - **Craft Floor:** Zero literal colors past `:root`, uniform `1.75px` Lucide icons, `overflow-x: clip`, instant `:focus-visible`, `prefers-reduced-motion: reduce`, `transform`/`opacity`-only motion.
