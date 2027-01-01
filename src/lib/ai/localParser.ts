@@ -13,7 +13,7 @@ import type {
   StockBalance,
 } from "../types";
 import { searchTopKCatalog } from "../search/catalogSearch";
-import { formatQty } from "../i18n/strings";
+import { formatBdt, formatNumber, formatQty } from "../i18n/strings";
 import { BD_UNIT_TABLE, normalizeBanglaNumbers } from "../units/bdUnits";
 
 export interface LocalParseContext {
@@ -40,14 +40,17 @@ function extractQtyAndPrice(clause: string): { qty: number; explicitTotal?: numb
   const explicitTotal = priceMatch ? Number(priceMatch[1]) : undefined;
 
   // Remove price phrase before picking qty so "120 taka" isn't read as qty 120
-  const withoutPrice = norm.replace(/(\d+(?:\.\d+)?)\s*(?:টাকা|taka|tk|bdt)\b/gi, " ");
-  // Ignore item specs like "500mg", "20mg", "1.5mm", "2-inch", "1L", "2L", "6204"
+  const withoutPrice = norm.replace(/(\d+(?:\.\d+)?)\s*(?:টাকা|taka|tk|bdt)(?=\s|$|[?,।!])/gi, " ");
+  // Ignore item specs, OEM part codes, oil viscosities & bottle sizes (e.g., 500mg, 5W-30, 90915-YZZE1, 6PK1230, 4L, H4, 6204)
   const withoutSpecs = withoutPrice
-    .replace(/\b\d+(?:\.\d+)?\s*(?:mg|ml|mm|inch|inchi|ইঞ্চি|মি\.?গ্রা\.?|মি\.?লি\.?)\b/gi, " ")
-    .replace(/\b(?:1|2)\s*(?:l|liter|litre|লিটার)\b/gi, " ")
-    .replace(/\b\d{3,4}\b/g, " ");
+    .replace(/\b\d+w-\d+\b/gi, " ")
+    .replace(/\b[a-z0-9]*\d[a-z0-9]*-[a-z0-9]+\b/gi, " ")
+    .replace(/\b(?:\d+[a-z]+[a-z0-9]*|[a-z]+\d+[a-z0-9]*)\b/gi, " ")
+    .replace(/\b\d+(?:\.\d+)?\s*(?:mg|ml|mm|inch|inchi|ইঞ্চি|মি\.?গ্রা\.?|মি\.?লি\.?)(?=\s|$|[?,।!])/gi, " ")
+    .replace(/\b(?:1|2|4|5)\s*(?:l|liter|litre|লিটার)(?=\s|$|[?,।!])/gi, " ")
+    .replace(/\b\d{3,5}\b/g, " ");
 
-  const numMatch = withoutSpecs.match(/\b(\d+(?:\.\d+)?)\b/);
+  const numMatch = withoutSpecs.match(/(?:^|\s)(\d+(?:\.\d+)?)(?=\s|$|[?,।!])/);
   const qty = numMatch ? Number(numMatch[1]) : 1;
   return { qty: qty > 0 ? qty : 1, explicitTotal };
 }
@@ -136,7 +139,7 @@ export function parseLocalUtterance(rawText: string, ctx: LocalParseContext): Pa
       .filter((x) => x.qty <= x.reorderPoint)
       .sort((a, b) => a.qty - b.qty);
 
-    const topNames = lowStockItems.slice(0, 3).map((x) => `${x.name} (${x.qty})`).join(", ");
+    const topNames = lowStockItems.slice(0, 3).map((x) => `${x.name} (${formatNumber(x.qty, "bn")})`).join(", ");
     return {
       transcript,
       intent: "query",
@@ -144,7 +147,7 @@ export function parseLocalUtterance(rawText: string, ctx: LocalParseContext): Pa
       confidenceBand: "high",
       replyBn:
         lowStockItems.length > 0
-          ? `${lowStockItems.length}টি মাল কম আছে: ${topNames}।`
+          ? `${formatNumber(lowStockItems.length, "bn")}টি মাল কম আছে: ${topNames}।`
           : "সব মালের স্টক পর্যাপ্ত আছে।",
       replyEn:
         lowStockItems.length > 0
@@ -165,8 +168,8 @@ export function parseLocalUtterance(rawText: string, ctx: LocalParseContext): Pa
     };
   }
 
-  // 3. SPATIAL / STOCK QUERY ("kothay ache?", "koyta ache?", "where is?")
-  if (/(কোথায়|কোথায়|কয়টা|কয়টা|কতটুকু|আছে নাকি|kothay|koyta|where is|how many|check stock)/i.test(lower)) {
+  // 3. SPATIAL / STOCK QUERY ("kothay ache?", "koi?", "koyta ache?", "where is?")
+  if (/(কোথায়|কোথায়|কই|কয়টা|কয়টা|কতটুকু|আছে নাকি|kothay|koi\b|koyta|where is|how many|check stock)/i.test(lower)) {
     const hits = searchTopKCatalog(transcript, ctx.items, ctx.aliases, ctx.locations, ctx.balances, 5);
     const top = hits[0];
     if (!top || top.score < 0.2) {
@@ -181,14 +184,16 @@ export function parseLocalUtterance(rawText: string, ctx: LocalParseContext): Pa
         telemetry: makeTelemetry(),
       };
     }
-    const spotSummary = top.spots.map((s) => `${s.locationName}-এ ${s.qty}`).join(" এবং ");
+    const spotSummary = top.spots
+      .map((s) => `${s.locationName}-এ ${formatNumber(s.qty, "bn")}`)
+      .join(" এবং ");
     return {
       transcript,
       intent: "query",
       confidence: 0.94,
       confidenceBand: "high",
-      replyBn: `${top.item.canonicalNameBn}: মোট ${top.totalQty} ${top.item.baseUom} আছে (${spotSummary || "জায়গা নির্ধারিত নয়"})।`,
-      replyEn: `${top.item.canonicalName}: ${top.totalQty} ${top.item.baseUom} total (${top.spots.map((s) => `${s.locationName}: ${s.qty}`).join(", ")}).`,
+      replyBn: `${top.item.canonicalNameBn}: ${formatQty(top.totalQty, top.item.baseUom, "bn")} (${spotSummary || "জায়গা নির্ধারিত নয়"}) · দর ${formatBdt(top.item.sellPrice, "bn")}।`,
+      replyEn: `${top.item.canonicalName}: ${formatQty(top.totalQty, top.item.baseUom, "en")} (${top.spots.map((s) => `${s.locationName}: ${s.qty}`).join(", ")}) · ${formatBdt(top.item.sellPrice, "en")}.`,
       lines: [],
       queryResult: {
         itemId: top.item.id,
@@ -272,11 +277,12 @@ export function parseLocalUtterance(rawText: string, ctx: LocalParseContext): Pa
 
   // 6. Determine base transaction type for single or compound clauses
   const isBaki = /(বাকি|baki|udhar|উধার|পরে দিবে)/i.test(lower);
-  const isDamage = /(ভেঙে|নষ্ট|পচে|expire|noshto|bhenge|damaged|spoiled)/i.test(lower);
-  const isReturn = /(ফেরত|রিটার্ন|ferot|return)/i.test(lower);
+  const isDamage = /(ভেঙে|নষ্ট|পচে|expire|noshto|bhenge|damaged|spoiled|ভাঙা|নস্ট)/i.test(lower);
+  const isReturn = /(ফেরত|রিটার্ন|ferot|return|মিলল না)/i.test(lower);
   const isOverride = /(আসলে|সঠিক স্টক|actually|ashole|stock is actually|count is)/i.test(lower);
   const isRestock = /(নতুন .* আস|আসছে|চালান|কিনলাম|ঢুকল|restock|received|bought|add stock)/i.test(lower);
-  const isSetup = /(রাখা আছে|রাখলাম|আছে$|থাকবে|put .* in|keep .* in|rakhlam)/i.test(lower) && !/(বিক্রি|sold|bikri)/i.test(lower);
+  const isOutflow = /(বিক্রি|sold|bikri|বের করলাম|গেল|লাগাইছি|নিল|নিলো|issued|used)/i.test(lower);
+  const isSetup = /(রাখা আছে|রাখলাম|আছে$|থাকবে|put .* in|keep .* in|rakhlam)/i.test(lower) && !isOutflow;
 
   const defaultEventType: EventType = isDamage
     ? "damage"
@@ -386,8 +392,8 @@ export function parseLocalUtterance(rawText: string, ctx: LocalParseContext): Pa
     } else if (defaultEventType === "setup_add" || defaultEventType === "restock") {
       // New unknown item during setup/walkthrough -> Medium confirm draft
       const cleanedName = clause
-        .replace(/(\d+(?:\.\d+)?)\s*(টা|টি|পিস|কেজি|গ্রাম|লিটার|পাতা|হালি|ডজন|কার্টন|বস্তা|টাকা|pcs|kg|ta|taka)?/gi, "")
-        .replace(/(সামনের|পেছনের|কাউন্টারের|র‍্যাকে|তাকে|ডিব্বায়|ড্রয়ারে|গুদামে|রাখা আছে|আছে|যোগ করো|add|in|rack|shelf)/gi, "")
+        .replace(/(\d+(?:\.\d+)?)\s*(টা|টি|পিস|সেট|জোড়া|জোড়া|ক্যান|কেজি|গ্রাম|লিটার|পাতা|হালি|ডজন|কার্টন|বস্তা|টাকা|pcs|set|pair|can|kg|ta|taka)?/gi, "")
+        .replace(/(সামনের|পেছনের|কাউন্টারের|লোহার|র‍্যাকে|তাকে|ডিব্বায়|ড্রয়ারে|গুদামে|শেডে|বিনে|রাখা আছে|আছে|যোগ করো|add|in|rack|shelf)/gi, "")
         .trim();
 
       if (cleanedName.length >= 2) {

@@ -166,7 +166,7 @@ export default function CounterPage() {
         )}
 
         {/* THE Single Focal Table */}
-        <InventoryTable lowOnlyExternal={lowOnly} />
+        <InventoryTable lowOnlyExternal={lowOnly} onClearLowOnly={() => setLowOnly(false)} />
       </div>
     </div>
   );

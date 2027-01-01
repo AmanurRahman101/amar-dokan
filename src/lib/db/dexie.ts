@@ -16,7 +16,7 @@ import type {
   StockBalance,
 } from "../types";
 import { convertToBaseQty } from "../units/bdUnits";
-import { buildDemoBundle, SHOP_ARCHETYPES } from "./presets";
+import { buildDemoBundle, SHOP_ARCHETYPES, type DemoPresetId } from "./presets";
 
 export function generateUuidV7(): string {
   const now = Date.now();
@@ -86,7 +86,7 @@ export async function ensureInitialShop(): Promise<Shop> {
   return seedDemoShop("mudir_dokan");
 }
 
-export async function seedDemoShop(preset: "mudir_dokan" | "hardware" | "pharmacy"): Promise<Shop> {
+export async function seedDemoShop(preset: DemoPresetId): Promise<Shop> {
   const bundle = buildDemoBundle(preset);
   await db.transaction(
     "rw",
@@ -606,6 +606,14 @@ export async function updateItemDetails(
   await db.items.update(itemId, patch);
 }
 
+export async function deleteItemById(shopId: string, itemId: string): Promise<void> {
+  await db.transaction("rw", [db.items, db.balances, db.aliases], async () => {
+    await db.items.delete(itemId);
+    await db.balances.where("shopId").equals(shopId).and((b) => b.itemId === itemId).delete();
+    await db.aliases.where("shopId").equals(shopId).and((a) => a.itemId === itemId).delete();
+  });
+}
+
 export async function createManualItem(params: {
   shopId: string;
   nameBn: string;
@@ -617,6 +625,7 @@ export async function createManualItem(params: {
   reorderPoint: number;
   locationId: string;
   initialQty: number;
+  facets?: Item["facets"];
   actorName: string;
   actorRole: ActorRole;
 }): Promise<Item> {
@@ -633,7 +642,7 @@ export async function createManualItem(params: {
     sellPrice: Math.max(0, params.sellPrice),
     buyCost: Math.max(0, params.buyCost),
     conversions: [],
-    facets: {},
+    facets: params.facets ?? {},
     createdAt: now,
   };
 

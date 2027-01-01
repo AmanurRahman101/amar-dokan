@@ -6,6 +6,7 @@ import {
   createFreshShop,
   createManualItem,
   db,
+  deleteItemById,
   ensureInitialShop,
   generateUuidV7,
   importInventoryFromCsv,
@@ -21,7 +22,8 @@ import {
   updateShopSettings,
   wipeShopData,
 } from "@/lib/db/dexie";
-import { formatQty } from "@/lib/i18n/strings";
+import type { DemoPresetId } from "@/lib/db/presets";
+import { formatBdt, formatNumber, formatQty } from "@/lib/i18n/strings";
 import { parseLocalUtterance } from "@/lib/ai/localParser";
 import { buildCompactCatalogContext, searchTopKCatalog } from "@/lib/search/catalogSearch";
 import {
@@ -193,7 +195,7 @@ interface ShopContextValue {
   discardDraft: (draftId: string) => Promise<void>;
   chooseClarifyOption: (draft: PendingDraft, lineIndex: number, chosenItemId: string) => Promise<void>;
   undoEventById: (eventId: string) => Promise<void>;
-  switchDemoPreset: (preset: "mudir_dokan" | "hardware" | "pharmacy") => Promise<void>;
+  switchDemoPreset: (preset: DemoPresetId) => Promise<void>;
   createNewShop: (params: { name: string; nameBn: string; presetType: ShopArchetypeId; ownerPin?: string }) => Promise<void>;
   addLocation: (nameBn: string, nameEn: string, zoneType: LocationNode["zoneType"]) => Promise<void>;
   setLocationPhoto: (locationId: string, dataUrl: string) => Promise<void>;
@@ -202,6 +204,7 @@ interface ShopContextValue {
   commitQuickTransfer: (itemId: string, fromLocId: string, toLocId: string, qty: number, uom: string) => Promise<void>;
   commitSpotCheck: (locationId: string, entries: Array<{ itemId: string; itemName: string; countedQty: number; uom: string }>) => Promise<void>;
   quickAdjustStock: (item: Item, delta: 1 | -1, preferredLocationId?: string) => Promise<void>;
+  setExactStock: (item: Item, locationId: string, exactQty: number) => Promise<void>;
   createItemManual: (params: {
     nameBn: string;
     nameEn?: string;
@@ -212,11 +215,13 @@ interface ShopContextValue {
     reorderPoint: number;
     locationId: string;
     initialQty: number;
+    facets?: Item["facets"];
   }) => Promise<void>;
   saveItemEdits: (
     itemId: string,
-    patch: Partial<Pick<Item, "canonicalName" | "canonicalNameBn" | "category" | "baseUom" | "sellPrice" | "buyCost" | "reorderPoint">>
+    patch: Partial<Pick<Item, "canonicalName" | "canonicalNameBn" | "category" | "baseUom" | "sellPrice" | "buyCost" | "reorderPoint" | "facets">>
   ) => Promise<void>;
+  deleteItem: (itemId: string) => Promise<void>;
   saveShopProfile: (patch: { name?: string; nameBn?: string; ownerPin?: string }) => Promise<void>;
   importCsvText: (csvText: string) => Promise<number>;
   wipeActiveShop: () => Promise<void>;
@@ -732,7 +737,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       if (lastCommitted) {
         showUndo(
           lastCommitted.eventId,
-          `${linesToSave.length}টি এন্ট্রি নিশ্চিত হয়েছে।`,
+          `${formatNumber(linesToSave.length, "bn")}টি এন্ট্রি নিশ্চিত হয়েছে।`,
           `Committed ${linesToSave.length} entry(s).`
         );
       }
@@ -776,7 +781,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   );
 
   const switchDemoPreset = useCallback(
-    async (preset: "mudir_dokan" | "hardware" | "pharmacy") => {
+    async (preset: DemoPresetId) => {
       const target = await seedDemoShop(preset);
       setActiveQueryResult(null);
       setHighlightedLocationId(null);
@@ -859,7 +864,11 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       });
       await refresh();
       playCommitChime();
-      showUndo(ev.eventId, `${party.nameBn ?? party.name}: ৳${amount} জমা হয়েছে।`, `${party.name}: ৳${amount} collected.`);
+      showUndo(
+        ev.eventId,
+        `${party.nameBn ?? party.name}: ${formatBdt(amount, "bn")} জমা হয়েছে।`,
+        `${party.name}: ${formatBdt(amount, "en")} collected.`
+      );
     },
     [actorName, actorRole, refresh, shop, showUndo]
   );
@@ -895,7 +904,11 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       });
       await refresh();
       playCommitChime();
-      showUndo(ev.eventId, `${qty} ${uom} ${item.canonicalNameBn} সরানো হয়েছে।`, `Moved ${qty} ${uom} ${item.canonicalName}.`);
+      showUndo(
+        ev.eventId,
+        `${formatQty(qty, uom, "bn")} ${item.canonicalNameBn} সরানো হয়েছে।`,
+        `Moved ${formatQty(qty, uom, "en")} ${item.canonicalName}.`
+      );
     },
     [actorName, actorRole, items, locations, refresh, shop, showUndo]
   );
@@ -986,6 +999,44 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
     [actorName, actorRole, balances, highlightOnMap, locations, refresh, shop, showUndo]
   );
 
+  const setExactStock = useCallback(
+    async (item: Item, locationId: string, exactQty: number) => {
+      if (!shop || exactQty < 0) return;
+      const loc = locations.find((l) => l.id === locationId) ?? locations[0];
+      if (!loc) return;
+      const ev = await commitActionLine({
+        shopId: shop.id,
+        line: {
+          id: `ov-${Date.now()}`,
+          eventType: "override",
+          itemId: item.id,
+          itemName: item.canonicalNameBn,
+          locationId: loc.id,
+          locationName: loc.nameBn,
+          qty: exactQty,
+          uom: item.baseUom,
+          unitPrice: item.sellPrice,
+          buyCost: item.buyCost,
+        },
+        actorName,
+        actorRole,
+        sourceChannel: "tap",
+        rawTranscript: `স্টক সংশোধন (${loc.nameBn}): ${item.canonicalNameBn} = ${formatQty(exactQty, item.baseUom, "bn")}`,
+        confidence: 1,
+        confidenceBand: "high",
+      });
+      await refresh();
+      playCommitChime();
+      highlightOnMap(loc.id, item.id);
+      showUndo(
+        ev.eventId,
+        `${item.canonicalNameBn} এখন ${formatQty(exactQty, item.baseUom, "bn")}`,
+        `${item.canonicalName} set to ${formatQty(exactQty, item.baseUom, "en")}`
+      );
+    },
+    [actorName, actorRole, highlightOnMap, locations, refresh, shop, showUndo]
+  );
+
   const createItemManual = useCallback(
     async (params: {
       nameBn: string;
@@ -997,6 +1048,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       reorderPoint: number;
       locationId: string;
       initialQty: number;
+      facets?: Item["facets"];
     }) => {
       if (!shop) return;
       const created = await createManualItem({
@@ -1015,13 +1067,23 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   const saveItemEdits = useCallback(
     async (
       itemId: string,
-      patch: Partial<Pick<Item, "canonicalName" | "canonicalNameBn" | "category" | "baseUom" | "sellPrice" | "buyCost" | "reorderPoint">>
+      patch: Partial<Pick<Item, "canonicalName" | "canonicalNameBn" | "category" | "baseUom" | "sellPrice" | "buyCost" | "reorderPoint" | "facets">>
     ) => {
       await updateItemDetails(itemId, patch);
       playCommitChime();
       await refresh();
     },
     [refresh]
+  );
+
+  const deleteItem = useCallback(
+    async (itemId: string) => {
+      if (!shop) return;
+      await deleteItemById(shop.id, itemId);
+      playUndoTone();
+      await refresh();
+    },
+    [refresh, shop]
   );
 
   const saveShopProfile = useCallback(
@@ -1112,8 +1174,10 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
         commitQuickTransfer,
         commitSpotCheck,
         quickAdjustStock,
+        setExactStock,
         createItemManual,
         saveItemEdits,
+        deleteItem,
         saveShopProfile,
         importCsvText,
         wipeActiveShop,

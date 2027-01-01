@@ -1,23 +1,33 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpen,
+  Check,
   ChevronDown,
   CloudOff,
   Lock,
   PlusCircle,
   Store,
 } from "lucide-react";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { useShop } from "@/components/providers/ShopProvider";
+import type { DemoPresetId } from "@/lib/db/presets";
 import { COPY, t } from "@/lib/i18n/strings";
 
 const NAV_ITEMS = [
   { href: "/", key: "counter" as const, icon: Store },
   { href: "/khata", key: "khata" as const, icon: BookOpen },
   { href: "/vault", key: "vault" as const, icon: Lock },
+];
+
+const DEMO_SHOPS: Array<{ id: DemoPresetId; bn: string; en: string }> = [
+  { id: "mudir_dokan", bn: "মুদির দোকান (ডেমো)", en: "Mudir Dokan (Demo)" },
+  { id: "auto_parts", bn: "গাড়ির পার্টস ওয়ার্কশপ (ডেমো)", en: "Car Parts Workshop (Demo)" },
+  { id: "hardware", bn: "হার্ডওয়্যার দোকান (ডেমো)", en: "Hardware Shop (Demo)" },
+  { id: "pharmacy", bn: "ফার্মেসি (ডেমো)", en: "Pharmacy (Demo)" },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -33,6 +43,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   } = useShop();
 
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const switcherRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!switcherOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (switcherRef.current && !switcherRef.current.contains(e.target as Node)) {
+        setSwitcherOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSwitcherOpen(false);
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [switcherOpen]);
 
   const normalizedPath = pathname.replace(/\/$/, "") || "/";
   const isStandalone = normalizedPath === "/onboarding" || normalizedPath === "/showcase";
@@ -54,57 +83,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-dvh bg-canvas text-ink-primary flex flex-col">
-      {/* Single Slim, Calm Top Bar (replaces heavy 240px sidebar) */}
+      {/* Single Slim, Calm Top Bar with Custom Hand-Crafted BrandLogo */}
       <header className="sticky top-0 z-30 bg-surface/92 backdrop-blur-md border-b border-border-subtle">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-          {/* Left: Active Shop Switcher */}
-          <div className="relative min-w-0">
+          {/* Left: Custom Logo + Active Shop Switcher */}
+          <div ref={switcherRef} className="relative min-w-0">
             <button
               type="button"
+              aria-expanded={switcherOpen}
               onClick={() => setSwitcherOpen((v) => !v)}
               className="flex items-center gap-2.5 min-w-0 text-left group"
             >
-              <span className="h-8 w-8 rounded-lg bg-voice text-ink-on-accent flex items-center justify-center shrink-0">
-                <Store className="h-4 w-4" strokeWidth={1.9} />
-              </span>
-              <span className="font-display text-base font-semibold text-ink-primary truncate group-hover:text-voice transition-colors">
+              <BrandLogo size={32} className="shrink-0 shadow-xs rounded-[8px]" />
+              <span className="font-display text-[15px] sm:text-base font-semibold text-ink-primary truncate group-hover:text-voice transition-colors">
                 {lang === "bn" ? shop?.nameBn : shop?.name}
               </span>
-              <ChevronDown className="h-4 w-4 text-ink-muted shrink-0" strokeWidth={1.75} />
+              <ChevronDown
+                className={`h-4 w-4 text-ink-muted shrink-0 transition-transform duration-150 ${
+                  switcherOpen ? "rotate-180" : ""
+                }`}
+                strokeWidth={1.75}
+              />
             </button>
 
             {switcherOpen && (
-              <div className="absolute left-0 mt-2 w-60 z-50 rounded-2xl bg-surface border border-border-strong p-1.5 shadow-[var(--shadow-float)] space-y-0.5">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await switchDemoPreset("mudir_dokan");
-                    setSwitcherOpen(false);
-                  }}
-                  className="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-rail interactive-surface"
-                >
-                  {lang === "bn" ? "মুদির দোকান (ডেমো)" : "Mudir Dokan (Demo)"}
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await switchDemoPreset("hardware");
-                    setSwitcherOpen(false);
-                  }}
-                  className="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-rail interactive-surface"
-                >
-                  {lang === "bn" ? "হার্ডওয়্যার দোকান (ডেমো)" : "Hardware Shop (Demo)"}
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await switchDemoPreset("pharmacy");
-                    setSwitcherOpen(false);
-                  }}
-                  className="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-rail interactive-surface"
-                >
-                  {lang === "bn" ? "ফার্মেসি (ডেমো)" : "Pharmacy (Demo)"}
-                </button>
+              <div className="absolute left-0 mt-2 w-64 z-50 rounded-2xl bg-surface border border-border-strong p-1.5 shadow-[var(--shadow-float)] space-y-0.5">
+                {DEMO_SHOPS.map((demo) => {
+                  const active = shop?.isDemo && shop.presetType === demo.id;
+                  return (
+                    <button
+                      key={demo.id}
+                      type="button"
+                      onClick={async () => {
+                        await switchDemoPreset(demo.id);
+                        setSwitcherOpen(false);
+                      }}
+                      className={`w-full text-left px-3 py-2 rounded-xl text-sm flex items-center justify-between gap-2 interactive-surface ${
+                        active ? "bg-voice-soft text-voice font-semibold" : "hover:bg-rail text-ink-primary"
+                      }`}
+                    >
+                      <span className="truncate">{lang === "bn" ? demo.bn : demo.en}</span>
+                      {active && <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />}
+                    </button>
+                  );
+                })}
                 <div className="h-px bg-border-subtle my-1" />
                 <Link
                   href="/onboarding"

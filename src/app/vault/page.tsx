@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -65,6 +65,12 @@ export default function VaultPage() {
   const [apiKeySaved, setApiKeySaved] = useState(false);
   const [csvImportMsg, setCsvImportMsg] = useState<string | null>(null);
   const csvFileRef = React.useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setEditShopName(shop?.nameBn ?? "");
+    setEditOwnerPin(shop?.ownerPin ?? "1234");
+    setConfirmWipe(false);
+  }, [shop?.id, shop?.nameBn, shop?.ownerPin]);
 
   const metrics = useMemo(() => {
     let grossRevenue = 0;

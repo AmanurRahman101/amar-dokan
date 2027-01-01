@@ -18,7 +18,6 @@ const hindSiliguri = Hind_Siliguri({
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
   variable: "--font-jakarta",
   display: "swap",
 });
@@ -31,7 +30,6 @@ const lora = Lora({
 
 const notoSerifBengali = Noto_Serif_Bengali({
   subsets: ["bengali", "latin"],
-  weight: ["500", "600", "700"],
   variable: "--font-noto-serif-bn",
   display: "swap",
 });

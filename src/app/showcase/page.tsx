@@ -12,13 +12,12 @@ import {
   CloudOff,
   Download,
   Lock,
-  MapPin,
   Mic,
   RotateCcw,
   ShieldCheck,
-  Store,
   WifiOff,
 } from "lucide-react";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { useShop } from "@/components/providers/ShopProvider";
 import { assetUrl } from "@/lib/assets";
 import { BRAND, formatBdt, formatQty } from "@/lib/i18n/strings";
@@ -115,9 +114,7 @@ export default function ShowcasePage() {
         {/* Floating Transparent Top Bar */}
         <header className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-5 flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5 text-ink-on-accent">
-            <span className="h-9 w-9 rounded-xl bg-surface text-voice flex items-center justify-center shadow-[var(--shadow-card)]">
-              <Store className="h-5 w-5" strokeWidth={1.9} />
-            </span>
+            <BrandLogo size={36} variant="light" className="shadow-[var(--shadow-card)] rounded-[10px]" />
             <span className="font-display text-lg font-semibold drop-shadow-[0_1px_6px_rgba(10,45,80,0.4)]">
               {lang === "bn" ? BRAND.bn : BRAND.en}
             </span>
@@ -202,34 +199,30 @@ export default function ShowcasePage() {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-border-subtle text-xs text-ink-muted bg-surface">
-                      <th className="py-2.5 px-4 font-semibold">{lang === "bn" ? "মাল" : "Item"}</th>
-                      <th className="py-2.5 px-3 font-semibold">{lang === "bn" ? "তাক / অবস্থান" : "Shelf / Spot"}</th>
+                      <th className="py-2.5 px-4 font-semibold">{lang === "bn" ? "নাম" : "Name"}</th>
                       <th className="py-2.5 px-3 text-right font-semibold">{lang === "bn" ? "দর" : "Price"}</th>
-                      <th className="py-2.5 px-4 text-right font-semibold">{lang === "bn" ? "স্টক" : "Stock"}</th>
+                      <th className="py-2.5 px-4 text-right font-semibold">{lang === "bn" ? "স্টক" : "Qty"}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-subtle text-sm">
                     {brief.rows.map(({ item, totalQty, spot }) => (
                       <tr key={item.id}>
-                        <td className="py-3 px-4 font-bold text-ink-primary">
-                          {lang === "bn" ? item.canonicalNameBn : item.canonicalName}
+                        <td className="py-3 px-4">
+                          <p className="font-semibold text-ink-primary">
+                            {lang === "bn" ? item.canonicalNameBn : item.canonicalName}
+                          </p>
+                          <p className="text-xs text-ink-muted">{spot || (lang === "bn" ? "তাক" : "Shelf")}</p>
                         </td>
-                        <td className="py-3 px-3">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rail text-xs font-medium text-ink-secondary">
-                            <MapPin className="h-3 w-3 text-voice" strokeWidth={1.75} />
-                            {spot || (lang === "bn" ? "তাক" : "Shelf")}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 text-right font-semibold text-ink-secondary tabular-nums">
+                        <td className="py-3 px-3 text-right font-bold text-voice tabular-nums">
                           {formatBdt(item.sellPrice, lang)}
                         </td>
                         <td className="py-3 px-4 text-right font-bold tabular-nums">
                           <span
-                            className={
+                            className={`px-2 py-0.5 rounded-lg border text-xs ${
                               totalQty <= item.reorderPoint
-                                ? "px-2 py-0.5 rounded-md bg-warn-soft text-warn-ink"
-                                : "text-ink-primary"
-                            }
+                                ? "bg-warn-soft border-warn-border text-warn-ink"
+                                : "bg-rail/80 border-border-subtle text-ink-primary"
+                            }`}
                           >
                             {formatQty(totalQty, item.baseUom, lang)}
                           </span>
@@ -683,8 +676,8 @@ export default function ShowcasePage() {
       <footer className="bg-earth px-4 sm:px-6 py-10">
         <div className="max-w-4xl mx-auto rounded-2xl bg-earth-hover/70 border border-white/12 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="flex items-center gap-2 text-ink-on-accent">
-              <Store className="h-5 w-5 text-voice-border" strokeWidth={1.8} />
+            <div className="flex items-center gap-2.5 text-ink-on-accent">
+              <BrandLogo size={28} />
               <span className="font-display text-lg font-semibold">
                 {lang === "bn" ? BRAND.bn : BRAND.en}
               </span>

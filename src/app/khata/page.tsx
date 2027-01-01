@@ -86,7 +86,8 @@ export default function KhataPage() {
     return Array.from(groups.values());
   }, [balances, items, lang, suppliers]);
 
-  const effectiveSpotLocId = spotLocId || locations[0]?.id || "";
+  const effectiveSpotLocId =
+    locations.some((l) => l.id === spotLocId) ? spotLocId : locations[0]?.id || "";
   const spotCheckItems = useMemo(() => {
     if (!effectiveSpotLocId) return [];
     const itemIdsInLoc = new Set(

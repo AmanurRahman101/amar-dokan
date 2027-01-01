@@ -2,8 +2,10 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, Mic, Store } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Mic } from "lucide-react";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { useShop } from "@/components/providers/ShopProvider";
+import { BRAND } from "@/lib/i18n/strings";
 import { SHOP_ARCHETYPES } from "@/lib/db/presets";
 import type { ShopArchetypeId } from "@/lib/types";
 
@@ -54,15 +56,23 @@ export default function OnboardingPage() {
     <div className="min-h-dvh bg-canvas px-4 py-6 sm:py-10">
       <div className="max-w-3xl mx-auto space-y-6">
         {/* Top Bar */}
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => router.push("/")}
-            className="px-3 py-2 rounded-xl bg-surface border border-border-subtle text-sm font-medium text-ink-secondary hover:text-ink-primary inline-flex items-center gap-1.5 interactive-surface"
-          >
-            <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
-            {lang === "bn" ? "ফিরে যান" : "Back"}
-          </button>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => router.push("/")}
+              className="px-3 py-2 rounded-xl bg-surface border border-border-subtle text-sm font-medium text-ink-secondary hover:text-ink-primary inline-flex items-center gap-1.5 interactive-surface"
+            >
+              <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+              {lang === "bn" ? "ফিরে যান" : "Back"}
+            </button>
+            <div className="flex items-center gap-2">
+              <BrandLogo size={28} />
+              <span className="font-display text-base font-semibold text-ink-primary">
+                {lang === "bn" ? BRAND.bn : BRAND.en}
+              </span>
+            </div>
+          </div>
 
           <button
             type="button"
@@ -89,13 +99,13 @@ export default function OnboardingPage() {
             {/* Instant Demo Shortcut */}
             <div className="rounded-2xl bg-voice-soft border border-voice-border p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <Store className="h-5 w-5 text-voice shrink-0" strokeWidth={1.75} />
+                <BrandLogo size={28} className="shrink-0" />
                 <p className="text-sm font-semibold text-ink-primary">
                   {lang === "bn" ? "আগে তৈরি ডেমো দোকান ঘুরে দেখতে চান?" : "Want to explore a live sample shop first?"}
                 </p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                {(["mudir_dokan", "hardware", "pharmacy"] as const).map((demoId) => {
+                {(["mudir_dokan", "auto_parts", "hardware", "pharmacy"] as const).map((demoId) => {
                   const p = SHOP_ARCHETYPES.find((x) => x.id === demoId)!;
                   return (
                     <button

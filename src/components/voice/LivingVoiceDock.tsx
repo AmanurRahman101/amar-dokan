@@ -15,7 +15,7 @@ import { compressImageToWebP } from "@/lib/image/compressImage";
 import { COPY, t } from "@/lib/i18n/strings";
 
 export function LivingVoiceDock() {
-  const { lang, isProcessingVoice, processUtterance, processPhoto, locations } = useShop();
+  const { shop, lang, isProcessingVoice, processUtterance, processPhoto, locations } = useShop();
 
   const [recording, setRecording] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
@@ -30,6 +30,40 @@ export function LivingVoiceDock() {
 
   const sessionRef = useRef<VoiceRecorderSession | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const photoMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!photoMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (photoMenuRef.current && !photoMenuRef.current.contains(e.target as Node)) {
+        setPhotoMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPhotoMenuOpen(false);
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [photoMenuOpen]);
+
+  const dynamicPlaceholder =
+    shop?.presetType === "auto_parts"
+      ? lang === "bn"
+        ? "যেমন: একজিওর ব্রেক প্যাড কই?"
+        : "e.g., Where is Axio brake pad?"
+      : shop?.presetType === "hardware"
+      ? lang === "bn"
+        ? "যেমন: ২ ইঞ্চি স্ক্রু কয়টা আছে?"
+        : "e.g., How many 2-inch brass screws?"
+      : shop?.presetType === "pharmacy"
+      ? lang === "bn"
+        ? "যেমন: ২ পাতা নাপা ৫০০ বিক্রি..."
+        : "e.g., Sold 2 strips Napa 500..."
+      : t(COPY.voice.speakPlaceholder, lang);
 
   const stopRecording = useCallback(async () => {
     if (!sessionRef.current) return;
@@ -78,17 +112,22 @@ export function LivingVoiceDock() {
   }, [recording, startRecording, stopRecording]);
 
   useEffect(() => {
+    const isInteractiveTarget = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      if (!el) return false;
+      const tag = el.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON" || tag === "A") {
+        return true;
+      }
+      return Boolean(el.closest('[role="dialog"]'));
+    };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== "Space" || e.repeat) return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.code !== "Space" || e.repeat || isInteractiveTarget(e.target)) return;
       e.preventDefault();
       if (!recording && !isProcessingVoice) startRecording();
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code !== "Space") return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.code !== "Space" || isInteractiveTarget(e.target)) return;
       e.preventDefault();
       if (recording) stopRecording();
     };
@@ -196,7 +235,7 @@ export function LivingVoiceDock() {
             placeholder={
               recording
                 ? interimText || t(COPY.voice.listeningTap, lang)
-                : t(COPY.voice.speakPlaceholder, lang)
+                : dynamicPlaceholder
             }
             className="flex-1 min-w-0 h-10 px-2 bg-transparent text-sm text-ink-primary placeholder:text-ink-muted focus:outline-none"
           />
@@ -213,7 +252,7 @@ export function LivingVoiceDock() {
         </form>
 
         {/* Quiet Camera Trigger for Rare Challan / Part Photos */}
-        <div className="relative shrink-0">
+        <div ref={photoMenuRef} className="relative shrink-0">
           <button
             type="button"
             disabled={isProcessingVoice || recording}

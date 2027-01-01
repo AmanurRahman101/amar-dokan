@@ -9,17 +9,21 @@ export interface CatalogCandidate {
 }
 
 const STOP_WORDS = new Set([
-  "বিক্রি", "করলাম", "করেছি", "দিলাম", "দিয়েছি", "নিল", "নিলো", "আছে", "কোথায়", "কোথায়",
-  "কয়টা", "কয়টা", "বাকি", "টাকা", "নগদ", "টা", "টি", "পিস", "কেজি", "গ্রাম", "লিটার",
-  "পাতা", "হালি", "ডজন", "কার্টন", "বস্তা", "রাখা", "রাখলাম", "আনলাম", "থেকে", "এবং", "আর",
-  "sold", "sell", "baki", "taka", "tk", "pcs", "kg", "liter", "where", "is", "how", "many",
-  "left", "stock", "from", "to", "put", "add", "move", "the", "and", "of", "in", "on", "a",
+  "বিক্রি", "করলাম", "করেছি", "দিলাম", "দিয়েছি", "নিল", "নিলো", "আছে", "কোথায়", "কোথায়", "কই",
+  "কয়টা", "কয়টা", "বাকি", "টাকা", "নগদ", "টা", "টি", "পিস", "সেট", "জোড়া", "জোড়া", "ক্যান",
+  "কেজি", "গ্রাম", "লিটার", "পাতা", "হালি", "ডজন", "কার্টন", "বস্তা", "রাখা", "রাখলাম", "আনলাম",
+  "থেকে", "এবং", "আর", "বের", "গেল", "লাগাইছি", "মিস্ত্রি", "গ্যারেজে", "গাড়ির", "গাড়ির",
+  "sold", "sell", "baki", "taka", "tk", "pcs", "set", "pair", "can", "kg", "liter", "where", "koi",
+  "is", "how", "many", "left", "stock", "from", "to", "put", "add", "move", "the", "and", "of", "in", "on", "a",
 ]);
 
 function stripNoiseWords(input: string): string {
   const cleaned = input
     .toLowerCase()
-    .replace(/[০-৯0-9]+(?:\.[০-৯0-9]+)?\s*(?:টা|টি|পিস|কেজি|গ্রাম|হালি|ডজন|কার্টন|বস্তা|টাকা|pcs|kg|ta|taka|tk)?/gi, " ")
+    .replace(
+      /(?:^|\s)[০-৯0-9]+(?:\.[০-৯0-9]+)?\s*(?:(?:টা|টি|পিস|সেট|জোড়া|জোড়া|ক্যান|কেজি|গ্রাম|হালি|ডজন|কার্টন|বস্তা|টাকা)(?=\s|$|[?,।!])|(?:pcs|set|sets|pair|pairs|can|cans|kg|ta|taka|tk)\b)/gi,
+      " "
+    )
     .replace(/[?,।!'"()]/g, " ")
     .split(/\s+/)
     .filter((tok) => tok.length > 1 && !STOP_WORDS.has(tok));
@@ -105,6 +109,18 @@ export function searchTopKCatalog(
     if (item.facets.spec) {
       candidatesToTest.push({ text: item.facets.spec, label: item.facets.spec });
     }
+    if (item.facets.grade) {
+      candidatesToTest.push({ text: item.facets.grade, label: item.facets.grade });
+    }
+    if (item.facets.compatibleModels?.length) {
+      for (const model of item.facets.compatibleModels) {
+        candidatesToTest.push({ text: model, label: model });
+      }
+      candidatesToTest.push({
+        text: `${item.facets.compatibleModels.join(" ")} ${item.canonicalName}`,
+        label: item.canonicalName,
+      });
+    }
     for (const al of aliasesByItem.get(item.id) ?? []) {
       candidatesToTest.push({ text: al.aliasText, label: al.aliasText });
     }
@@ -156,7 +172,8 @@ export function buildCompactCatalogContext(
   const itemLines = candidates
     .map((c) => {
       const spotStr = c.spots.map((s) => `${s.locationName}:${s.qty}`).join(",");
-      return `${c.item.id}|${c.item.canonicalNameBn}|${c.item.canonicalName}|${c.item.baseUom}|৳${c.item.sellPrice}|tot:${c.totalQty}|${spotStr}`;
+      const extra = [c.item.facets.spec, c.item.facets.compatibleModels?.join("/")].filter(Boolean).join(" ");
+      return `${c.item.id}|${c.item.canonicalNameBn}|${c.item.canonicalName}${extra ? ` (${extra})` : ""}|${c.item.baseUom}|৳${c.item.sellPrice}|tot:${c.totalQty}|${spotStr}`;
     })
     .join("\n");
   const partyLines = parties

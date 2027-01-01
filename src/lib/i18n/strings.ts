@@ -26,6 +26,10 @@ export function formatBdt(amount: number, lang: Lang): string {
 const UOM_BN: Record<string, string> = {
   pcs: "টা",
   pc: "টা",
+  set: "সেট",
+  pair: "জোড়া",
+  can: "ক্যান",
+  drum: "ড্রাম",
   kg: "কেজি",
   g: "গ্রাম",
   L: "লিটার",

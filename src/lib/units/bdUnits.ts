@@ -78,6 +78,22 @@ export const BD_UNIT_TABLE: Record<string, NormalizedUnit> = {
   box: { uom: "box", multiplierToCanonical: 10, canonicalUom: "strip" },
   বোতল: { uom: "bottle", multiplierToCanonical: 1, canonicalUom: "pcs" },
   bottle: { uom: "bottle", multiplierToCanonical: 1, canonicalUom: "pcs" },
+  // Workshop & auto parts units
+  সেট: { uom: "set", multiplierToCanonical: 1, canonicalUom: "set" },
+  set: { uom: "set", multiplierToCanonical: 1, canonicalUom: "set" },
+  sets: { uom: "set", multiplierToCanonical: 1, canonicalUom: "set" },
+  জোড়া: { uom: "pair", multiplierToCanonical: 1, canonicalUom: "pair" },
+  জোড়া: { uom: "pair", multiplierToCanonical: 1, canonicalUom: "pair" },
+  jora: { uom: "pair", multiplierToCanonical: 1, canonicalUom: "pair" },
+  pair: { uom: "pair", multiplierToCanonical: 1, canonicalUom: "pair" },
+  pairs: { uom: "pair", multiplierToCanonical: 1, canonicalUom: "pair" },
+  ক্যান: { uom: "can", multiplierToCanonical: 1, canonicalUom: "can" },
+  can: { uom: "can", multiplierToCanonical: 1, canonicalUom: "can" },
+  cans: { uom: "can", multiplierToCanonical: 1, canonicalUom: "can" },
+  গ্যালন: { uom: "can", multiplierToCanonical: 1, canonicalUom: "can" },
+  gallon: { uom: "can", multiplierToCanonical: 1, canonicalUom: "can" },
+  ড্রাম: { uom: "drum", multiplierToCanonical: 1, canonicalUom: "drum" },
+  drum: { uom: "drum", multiplierToCanonical: 1, canonicalUom: "drum" },
   // Weight
   কেজি: { uom: "kg", multiplierToCanonical: 1, canonicalUom: "kg" },
   kg: { uom: "kg", multiplierToCanonical: 1, canonicalUom: "kg" },
@@ -113,8 +129,8 @@ export function normalizeDigits(raw: string): string {
 
 export function normalizeBanglaNumbers(raw: string): string {
   let out = normalizeDigits(raw);
-  // Handle attached Bengali counters like "২টা", "৫কেজি", "৩পাতা"
-  out = out.replace(/(\d+(?:\.\d+)?)(টা|টি|পিস|কেজি|গ্রাম|লিটার|পাতা|হালি|ডজন|কার্টন|বস্তা|ফুট|গজ)/g, "$1 $2");
+  // Handle attached Bengali counters like "২টা", "৫কেজি", "৩পাতা", "২সেট", "১ক্যান"
+  out = out.replace(/(\d+(?:\.\d+)?)(টা|টি|পিস|সেট|জোড়া|জোড়া|ক্যান|কেজি|গ্রাম|লিটার|পাতা|হালি|ডজন|কার্টন|বস্তা|ফুট|গজ)/g, "$1 $2");
   for (const [pattern, value] of WORD_NUMBERS) {
     out = out.replace(pattern, ` ${value} `);
   }
