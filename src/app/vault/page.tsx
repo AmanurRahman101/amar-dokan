@@ -50,6 +50,7 @@ export default function VaultPage() {
     pendingSyncCount,
     lastTelemetry,
     runtimeHealth,
+    refreshRuntimeHealth,
     saveShopProfile,
     importCsvText,
     wipeActiveShop,
@@ -377,11 +378,12 @@ export default function VaultPage() {
           </span>
         </div>
 
-        {/* Optional browser-local Gemini key for live native Bangla audio on static GitHub Pages */}
+        {/* Optional browser-local Gemini key for live Gemini Live 1 + Helium on static GitHub Pages */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             setBrowserGeminiKey(browserApiKey);
+            refreshRuntimeHealth();
             setApiKeySaved(true);
             window.setTimeout(() => setApiKeySaved(false), 2500);
           }}
@@ -393,8 +395,8 @@ export default function VaultPage() {
             onChange={(e) => setBrowserApiKey(e.target.value)}
             placeholder={
               lang === "bn"
-                ? "ঐচ্ছিক: লাইভ বাংলা অডিওর জন্য Gemini API Key (শুধু এই ফোনে সেভ থাকবে)"
-                : "Optional: Gemini API key for live native Bangla audio (stored locally in browser)"
+                ? "ঐচ্ছিক: লাইভ ভয়েস (gemini-live-1 + gemini-3.5-flash-lite) Gemini API Key (শুধু এই ফোনে)"
+                : "Optional: Gemini API key for live voice (gemini-live-1 + gemini-3.5-flash-lite, browser-local)"
             }
             className="flex-1 min-w-[220px] h-9 px-3 rounded-xl bg-elevated border border-border-subtle text-xs"
           />

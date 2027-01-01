@@ -26,6 +26,13 @@ import type { DemoPresetId } from "@/lib/db/presets";
 import { formatBdt, formatNumber, formatQty } from "@/lib/i18n/strings";
 import { parseLocalUtterance } from "@/lib/ai/localParser";
 import { buildCompactCatalogContext, searchTopKCatalog } from "@/lib/search/catalogSearch";
+import { GoogleGenAI } from "@google/genai";
+import {
+  GeminiLiveVoiceClient,
+  type LiveToolResult,
+  type LiveVoiceStatus,
+} from "@/lib/audio/liveVoiceClient";
+import { DEFAULT_LIVE_MODEL, DEFAULT_MULTIMODAL_MODEL } from "@/lib/ai/liveConfig";
 import {
   playAttentionTone,
   playCommitChime,
@@ -63,57 +70,50 @@ async function callBrowserGeminiVoice(params: {
   audioSeconds?: number;
 }): Promise<ParsedVoiceResponse | null> {
   const started = Date.now();
-  const model = "gemini-3.1-flash-lite";
-  const parts: Array<Record<string, unknown>> = [
-    { text: `SHOP CATALOG CONTEXT:\n${params.catalogContext}` },
+  const model = DEFAULT_MULTIMODAL_MODEL;
+  const inputBlocks: Array<Record<string, unknown>> = [
+    { type: "text", text: `SHOP CATALOG CONTEXT:\n${params.catalogContext}` },
   ];
   if (params.audioBase64 && params.mimeType) {
-    parts.push({ inlineData: { mimeType: params.mimeType, data: params.audioBase64 } });
-    parts.push({ text: "Transcribe and parse this Bangladeshi shopkeeper voice clip into JSON." });
+    inputBlocks.push({ type: "audio", mime_type: params.mimeType, data: params.audioBase64 });
+    inputBlocks.push({
+      type: "text",
+      text: "Transcribe and parse this Bangladeshi shopkeeper voice clip into JSON.",
+    });
   } else if (params.transcriptText) {
-    parts.push({ text: `UTTERANCE: ${params.transcriptText}` });
+    inputBlocks.push({ type: "text", text: `UTTERANCE: ${params.transcriptText}` });
   } else {
     return null;
   }
 
-  const sys = `You are Amar Dokan, a Bangladeshi shop assistant managing a spatial inventory map and baki khata.
-Understand Bangla, Banglish, regional dialects, and English. Normalize BD units (paoa=0.25, adha=0.5, der=1.5, arai=2.5, hali=4, dojon=12, mon=40kg).
-Only use itemId/locationId from SHOP CATALOG CONTEXT. If ambiguous (e.g., 1L vs 2L), set confidenceBand="low" with candidateOptions.
-Return JSON: {"transcript":"","intent":"setup_add|sale|baki_sale|baki_pay|restock|transfer|return_in|damage|override|query|undo|unknown","confidence":0.9,"confidenceBand":"high|medium|low","replyBn":"","replyEn":"","lines":[{"id":"l1","eventType":"sale","itemId":"","itemName":"","locationId":"","locationName":"","qty":1,"uom":"pcs","unitPrice":0,"partyName":"","bakiAmount":0}]}`;
+  const sys = `You are Amar Dokan, a Bangladeshi shop assistant managing a spatial inventory map and baki khata (including grocery, hardware, pharmacy, and messy car parts workshops).
+Understand Bangla, Banglish, regional dialects, car models, OEM part codes, and English. Normalize BD units (paoa=0.25, adha=0.5, der=1.5, arai=2.5, hali=4, dojon=12, mon=40kg, set, pair, can, drum).
+Only use itemId/locationId from SHOP CATALOG CONTEXT. If ambiguous (e.g., 1L vs 2L, Axio vs Noah), set confidenceBand="low" with candidateOptions.
+Return JSON ONLY: {"transcript":"","intent":"setup_add|sale|baki_sale|baki_pay|restock|transfer|return_in|damage|override|query|undo|unknown","confidence":0.9,"confidenceBand":"high|medium|low","replyBn":"","replyEn":"","lines":[{"id":"l1","eventType":"sale","itemId":"","itemName":"","locationId":"","locationName":"","qty":1,"uom":"pcs","unitPrice":0,"partyName":"","bakiAmount":0}]}`;
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(params.apiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: sys }] },
-        contents: [{ role: "user", parts }],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-          thinkingConfig: { thinkingBudget: 0 },
-        },
-      }),
-    }
-  );
-  if (!res.ok) return null;
-  const json = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
-  };
-  const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
+  const ai = new GoogleGenAI({ apiKey: params.apiKey });
+  const interaction = await ai.interactions.create({
+    model,
+    store: false,
+    system_instruction: sys,
+    input: inputBlocks as never,
+    generation_config: { thinking_level: "minimal" },
+  });
+
+  const text = interaction.output_text
+    ?.trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "");
   if (!text) return null;
   const parsed = JSON.parse(text) as Omit<ParsedVoiceResponse, "telemetry">;
-  const inTok = json.usageMetadata?.promptTokenCount ?? 800;
-  const outTok = json.usageMetadata?.candidatesTokenCount ?? 60;
-  const audTok = Math.round((params.audioSeconds ?? 0) * 32);
-  const usd = (audTok * 0.5 + Math.max(0, inTok - audTok) * 0.25 + outTok * 1.5) / 1_000_000;
+  const inTok = interaction.usage?.total_input_tokens ?? 800;
+  const outTok = interaction.usage?.total_output_tokens ?? 60;
+  const usd = (inTok * 1.5 + outTok * 7.5) / 1_000_000;
   return {
     ...parsed,
     lines: Array.isArray(parsed.lines) ? parsed.lines : [],
     telemetry: {
-      provider: "gemini-3.1-flash-lite",
+      provider: "gemini-3.5-flash-lite",
       inputTokens: inTok,
       outputTokens: outTok,
       audioSeconds: params.audioSeconds,
@@ -178,10 +178,23 @@ interface ShopContextValue {
   highlightOnMap: (locationId?: string | null, itemId?: string | null) => void;
   lastTelemetry: TokenTelemetry | null;
   runtimeHealth: {
+    liveVoiceEnabled?: boolean;
+    liveVoiceModel?: string;
+    multimodalModel?: string;
     voiceProvider: string;
     sarvamRescueEnabled: boolean;
     supabaseSyncEnabled: boolean;
   } | null;
+  liveVoiceEnabled: boolean;
+  liveVoiceModel: string;
+  liveVoiceStatus: LiveVoiceStatus;
+  liveAudioLevel: number;
+  liveTranscript: { user: string; model: string };
+  liveVoiceError: string | null;
+  startLiveVoice: () => Promise<boolean>;
+  stopLiveVoice: () => Promise<void>;
+  sendLiveText: (text: string) => Promise<void>;
+  refreshRuntimeHealth: () => void;
   refresh: () => Promise<void>;
   processUtterance: (input: { clip?: RecordedClip; text?: string }) => Promise<ParsedVoiceResponse | null>;
   processPhoto: (params: {
@@ -253,13 +266,51 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   const [highlightedItemId, setHighlightedItemId] = useState<string | null>(null);
   const [lastTelemetry, setLastTelemetry] = useState<TokenTelemetry | null>(null);
   const [runtimeHealth, setRuntimeHealth] = useState<{
+    liveVoiceEnabled?: boolean;
+    liveVoiceModel?: string;
+    multimodalModel?: string;
     voiceProvider: string;
     sarvamRescueEnabled: boolean;
     supabaseSyncEnabled: boolean;
   } | null>(null);
+  const [liveVoiceStatus, setLiveVoiceStatus] = useState<LiveVoiceStatus>("idle");
+  const [liveAudioLevel, setLiveAudioLevel] = useState<number>(0);
+  const [liveTranscript, setLiveTranscript] = useState<{ user: string; model: string }>({
+    user: "",
+    model: "",
+  });
+  const [liveVoiceError, setLiveVoiceError] = useState<string | null>(null);
 
   const undoTimerRef = useRef<number | null>(null);
   const activeShopIdRef = useRef<string | null>(null);
+  const liveClientRef = useRef<GeminiLiveVoiceClient | null>(null);
+  const latestStateRef = useRef({
+    shop,
+    locations,
+    items,
+    aliases,
+    parties,
+    balances,
+    events,
+    lang,
+    actorName,
+    actorRole,
+  });
+
+  useEffect(() => {
+    latestStateRef.current = {
+      shop,
+      locations,
+      items,
+      aliases,
+      parties,
+      balances,
+      events,
+      lang,
+      actorName,
+      actorRole,
+    };
+  }, [actorName, actorRole, aliases, balances, events, items, lang, locations, parties, shop]);
 
   const refreshById = useCallback(async (shopId: string) => {
     const snap = await loadShopSnapshot(shopId);
@@ -280,6 +331,29 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
     }
   }, [refreshById]);
 
+  const refreshRuntimeHealth = useCallback(() => {
+    if (!IS_STATIC_EXPORT || API_BASE) {
+      fetch(`${API_BASE}/api/health`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((h) => {
+          if (h) setRuntimeHealth(h);
+        })
+        .catch(() => undefined);
+    } else {
+      const hasByok = Boolean(getBrowserGeminiKey());
+      setRuntimeHealth({
+        liveVoiceEnabled: hasByok,
+        liveVoiceModel: DEFAULT_LIVE_MODEL,
+        multimodalModel: DEFAULT_MULTIMODAL_MODEL,
+        voiceProvider: hasByok
+          ? `${DEFAULT_LIVE_MODEL} + ${DEFAULT_MULTIMODAL_MODEL} (browser key)`
+          : "local-browser-pwa",
+        sarvamRescueEnabled: false,
+        supabaseSyncEnabled: false,
+      });
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     ensureInitialShop().then(async (initial) => {
@@ -294,22 +368,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       navigator.serviceWorker.register(`${BASE_PATH}/sw.js`).catch(() => undefined);
     }
 
-    // Check backend capabilities (skip /api/health on pure static GitHub Pages to avoid 404s)
-    if (!IS_STATIC_EXPORT || API_BASE) {
-      fetch(`${API_BASE}/api/health`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((h) => {
-          if (active && h) setRuntimeHealth(h);
-        })
-        .catch(() => undefined);
-    } else {
-      const hasByok = Boolean(getBrowserGeminiKey());
-      setRuntimeHealth({
-        voiceProvider: hasByok ? "gemini-3.1-flash-lite (browser key)" : "local-browser-pwa",
-        sarvamRescueEnabled: false,
-        supabaseSyncEnabled: false,
-      });
-    }
+    refreshRuntimeHealth();
 
     const syncOnlineState = () => setOnline(navigator.onLine);
     syncOnlineState();
@@ -320,7 +379,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("online", syncOnlineState);
       window.removeEventListener("offline", syncOnlineState);
     };
-  }, [refreshById]);
+  }, [refreshById, refreshRuntimeHealth]);
 
   // Flush unsynced offline events whenever connection returns (when backend API exists)
   useEffect(() => {
@@ -780,26 +839,281 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
     [approveDraft, items, shop]
   );
 
+  const stopLiveVoice = useCallback(async () => {
+    const client = liveClientRef.current;
+    liveClientRef.current = null;
+    if (client) {
+      await client.stop();
+    }
+    setLiveVoiceStatus("idle");
+    setLiveAudioLevel(0);
+    setLiveTranscript({ user: "", model: "" });
+  }, []);
+
+  const executeLiveTool = useCallback(
+    async (name: string, args: Record<string, unknown>): Promise<LiveToolResult> => {
+      const state = latestStateRef.current;
+      if (!state.shop) return { ok: false, summary: "No active shop loaded." };
+
+      if (name === "search_shop_stock") {
+        const query = String(args.query ?? "");
+        const hits = searchTopKCatalog(
+          query,
+          state.items,
+          state.aliases,
+          state.locations,
+          state.balances,
+          5
+        );
+        if (hits[0]) {
+          highlightOnMap(hits[0].spots[0]?.locationId, hits[0].item.id);
+        }
+        return {
+          ok: true,
+          summary: hits.length > 0 ? `Found ${hits.length} matching items.` : "No matching items found.",
+          data: hits.map((h) => ({
+            itemId: h.item.id,
+            nameBn: h.item.canonicalNameBn,
+            nameEn: h.item.canonicalName,
+            spec: h.item.facets.spec,
+            compatibleModels: h.item.facets.compatibleModels,
+            uom: h.item.baseUom,
+            sellPrice: h.item.sellPrice,
+            totalQty: h.totalQty,
+            spots: h.spots.map((s) => ({
+              locationId: s.locationId,
+              locationName: s.locationName,
+              qty: s.qty,
+            })),
+          })),
+        };
+      }
+
+      if (name === "list_low_stock") {
+        const locMap = new Map(state.locations.map((l) => [l.id, l.nameBn]));
+        const low = state.items
+          .map((item) => {
+            const bals = state.balances.filter((b) => b.itemId === item.id);
+            const total = bals.reduce((s, b) => s + b.onHandBaseQty, 0);
+            const spot = bals.sort((a, b) => b.onHandBaseQty - a.onHandBaseQty)[0];
+            return {
+              itemId: item.id,
+              nameBn: item.canonicalNameBn,
+              nameEn: item.canonicalName,
+              qty: total,
+              uom: item.baseUom,
+              reorderPoint: item.reorderPoint,
+              location: spot ? locMap.get(spot.locationId) ?? "" : "",
+            };
+          })
+          .filter((x) => x.qty <= x.reorderPoint)
+          .sort((a, b) => a.qty - b.qty);
+        return {
+          ok: true,
+          summary: `${low.length} items at or below reorder point.`,
+          data: low.slice(0, 10),
+        };
+      }
+
+      if (name === "undo_last_action") {
+        const latest = state.events.find((e) => !e.isReversed && e.eventType !== "undo");
+        if (!latest) return { ok: false, summary: "No recent action available to undo." };
+        await undoEventById(latest.eventId);
+        return {
+          ok: true,
+          summary: `Undid ${latest.itemNameSnapshot || latest.partyNameSnapshot || latest.eventType}.`,
+        };
+      }
+
+      if (name === "record_inventory_event") {
+        const eventType = String(args.eventType ?? "sale") as DraftActionLine["eventType"];
+        const itemIdArg = args.itemId ? String(args.itemId) : undefined;
+        const itemNameArg = String(args.itemName ?? "").trim();
+        const qty = Number(args.qty ?? 1) || 1;
+
+        let matchedItem = itemIdArg ? state.items.find((i) => i.id === itemIdArg) : undefined;
+        if (!matchedItem && itemNameArg && eventType !== "baki_pay") {
+          const best = searchTopKCatalog(
+            itemNameArg,
+            state.items,
+            state.aliases,
+            state.locations,
+            state.balances,
+            1
+          )[0];
+          if (best && best.score >= 0.45) matchedItem = best.item;
+        }
+
+        const itemBals = matchedItem
+          ? state.balances
+              .filter((b) => b.itemId === matchedItem.id)
+              .sort((a, b) => b.onHandBaseQty - a.onHandBaseQty)
+          : [];
+        const locId = args.locationId
+          ? String(args.locationId)
+          : itemBals[0]?.locationId ?? state.locations[0]?.id;
+        const loc = state.locations.find((l) => l.id === locId);
+        const uom = String(args.uom ?? matchedItem?.baseUom ?? "pcs");
+
+        const line: DraftActionLine = {
+          id: `live-${Date.now()}`,
+          eventType,
+          itemId: matchedItem?.id,
+          itemName: matchedItem?.canonicalNameBn || itemNameArg || "মাল",
+          locationId: loc?.id,
+          locationName: String(args.locationName ?? loc?.nameBn ?? ""),
+          toLocationId: args.toLocationId ? String(args.toLocationId) : undefined,
+          toLocationName: args.toLocationName ? String(args.toLocationName) : undefined,
+          qty,
+          uom,
+          unitPrice: args.unitPrice !== undefined ? Number(args.unitPrice) : matchedItem?.sellPrice,
+          partyName: args.partyName ? String(args.partyName) : undefined,
+          bakiAmount: args.bakiAmount !== undefined ? Number(args.bakiAmount) : undefined,
+        };
+
+        const ev = await commitActionLine({
+          shopId: state.shop.id,
+          line,
+          actorName: state.actorName,
+          actorRole: state.actorRole,
+          sourceChannel: "voice",
+          rawTranscript: `Live: ${line.itemName} (${qty} ${uom})`,
+          confidence: 0.96,
+          confidenceBand: "high",
+        });
+
+        await refresh();
+        playCommitChime();
+        highlightOnMap(ev.toLocationId ?? ev.fromLocationId, ev.itemId);
+        showUndo(
+          ev.eventId,
+          `${formatQty(qty, uom, "bn")} ${line.itemName}${line.partyName ? ` (${line.partyName})` : ""}`,
+          `${formatQty(qty, uom, "en")} ${matchedItem?.canonicalName || line.itemName}`
+        );
+
+        const updatedSnap = await loadShopSnapshot(state.shop.id);
+        const newTotal = ev.itemId
+          ? updatedSnap.balances
+              .filter((b) => b.itemId === ev.itemId)
+              .reduce((s, b) => s + b.onHandBaseQty, 0)
+          : undefined;
+
+        return {
+          ok: true,
+          summary: `Recorded ${eventType} for ${line.itemName}.`,
+          data: {
+            eventId: ev.eventId,
+            itemName: line.itemName,
+            newTotalQty: newTotal,
+            uom,
+            locationName: ev.locationNameSnapshot,
+          },
+        };
+      }
+
+      return { ok: false, summary: `Unknown tool: ${name}` };
+    },
+    [highlightOnMap, refresh, showUndo, undoEventById]
+  );
+
+  const startLiveVoice = useCallback(async (): Promise<boolean> => {
+    const state = latestStateRef.current;
+    if (!state.shop || !online) return false;
+
+    const browserKey = getBrowserGeminiKey();
+    const canLive = Boolean(runtimeHealth?.liveVoiceEnabled || browserKey);
+    if (!canLive) return false;
+
+    await stopLiveVoice();
+    setLiveVoiceError(null);
+    setLiveTranscript({ user: "", model: "" });
+
+    const client = new GeminiLiveVoiceClient();
+    liveClientRef.current = client;
+
+    try {
+      await client.start(
+        {
+          apiBase: API_BASE,
+          browserApiKey: browserKey || undefined,
+          isStaticExport: IS_STATIC_EXPORT,
+          shop: state.shop,
+          lang: state.lang,
+          locations: state.locations,
+          items: state.items,
+          aliases: state.aliases,
+          balances: state.balances,
+          parties: state.parties,
+        },
+        {
+          onStatus: (st) => setLiveVoiceStatus(st),
+          onAudioLevel: (lvl) => setLiveAudioLevel(lvl),
+          onTranscript: (u) =>
+            setLiveTranscript((prev) => ({
+              user: u.user !== undefined ? u.user : prev.user,
+              model: u.model !== undefined ? u.model : prev.model,
+            })),
+          onToolCall: executeLiveTool,
+          onError: (msg) => setLiveVoiceError(msg),
+          onEnded: () => {
+            if (liveClientRef.current === client) {
+              liveClientRef.current = null;
+            }
+            setLiveAudioLevel(0);
+          },
+        }
+      );
+      setLastTelemetry({
+        provider: "gemini-live-1",
+        inputTokens: 0,
+        outputTokens: 0,
+        estimatedBdt: 0,
+        latencyMs: 0,
+      });
+      return true;
+    } catch (err) {
+      liveClientRef.current = null;
+      setLiveVoiceStatus("idle");
+      setLiveVoiceError(err instanceof Error ? err.message : "Could not connect to Gemini Live");
+      return false;
+    }
+  }, [executeLiveTool, online, runtimeHealth?.liveVoiceEnabled, stopLiveVoice]);
+
+  const sendLiveText = useCallback(async (text: string) => {
+    if (!liveClientRef.current || !text.trim()) return;
+    setLiveTranscript((prev) => ({ ...prev, user: text.trim() }));
+    await liveClientRef.current.sendTextBargeIn(text);
+  }, []);
+
+  // Stop any live voice session cleanly if the active shop changes or provider unmounts
+  useEffect(() => {
+    return () => {
+      void stopLiveVoice();
+    };
+  }, [shop?.id, stopLiveVoice]);
+
   const switchDemoPreset = useCallback(
     async (preset: DemoPresetId) => {
+      await stopLiveVoice();
       const target = await seedDemoShop(preset);
       setActiveQueryResult(null);
       setHighlightedLocationId(null);
       setHighlightedItemId(null);
       await refreshById(target.id);
     },
-    [refreshById]
+    [refreshById, stopLiveVoice]
   );
 
   const createNewShop = useCallback(
     async (params: { name: string; nameBn: string; presetType: ShopArchetypeId; ownerPin?: string }) => {
+      await stopLiveVoice();
       const created = await createFreshShop(params);
       setActiveQueryResult(null);
       setHighlightedLocationId(null);
       setHighlightedItemId(null);
       await refreshById(created.id);
     },
-    [refreshById]
+    [refreshById, stopLiveVoice]
   );
 
   const addLocation = useCallback(
@@ -1123,6 +1437,10 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   }, [refreshById, shop]);
 
   const pendingSyncCount = events.filter((e) => !e.synced).length;
+  const liveVoiceEnabled = Boolean(
+    online && (runtimeHealth?.liveVoiceEnabled || (typeof window !== "undefined" && getBrowserGeminiKey()))
+  );
+  const liveVoiceModel = runtimeHealth?.liveVoiceModel || DEFAULT_LIVE_MODEL;
 
   return (
     <ShopContext.Provider
@@ -1158,6 +1476,16 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
         highlightOnMap,
         lastTelemetry,
         runtimeHealth,
+        liveVoiceEnabled,
+        liveVoiceModel,
+        liveVoiceStatus,
+        liveAudioLevel,
+        liveTranscript,
+        liveVoiceError,
+        startLiveVoice,
+        stopLiveVoice,
+        sendLiveText,
+        refreshRuntimeHealth,
         refresh,
         processUtterance,
         processPhoto,

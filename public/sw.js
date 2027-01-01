@@ -1,4 +1,4 @@
-const CACHE_NAME = "amar-dokan-shell-v4";
+const CACHE_NAME = "amar-dokan-shell-v5";
 const SHELL_URLS = [
   "./",
   "./map/",

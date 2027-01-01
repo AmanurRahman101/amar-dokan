@@ -1,7 +1,11 @@
-// Live Gemini 3.1 Flash-Lite (native Bangla audio + rare WebP vision, thinking OFF)
-// + Optional Sarvam AI saaras:v4 (6.9% Bangla CER) 5% rescue hook
+// Latest Gemini Interactions API client:
+// - Multimodal voice clips, text & rare challan/part photos via `gemini-helium` (v1/interactions, thinking_level: "minimal")
+// - Live real-time voice sessions handled via `gemini-live-1` in /api/live/session
+// - Optional Sarvam AI saaras:v4 (6.9% Bangla CER) 5% dialect rescue hook
 
+import { GoogleGenAI } from "@google/genai";
 import type { ParsedVoiceResponse, TokenTelemetry } from "../types";
+import { DEFAULT_MULTIMODAL_MODEL } from "./liveConfig";
 
 const BDT_PER_USD = 125.34; // Verified BB Dec 28, 2026 baseline
 
@@ -11,7 +15,7 @@ Normalize BD units: paoa=0.25, adha=0.5, sowa=1.25, der=1.5, arai=2.5, hali=4, d
 CLOSED-WORLD RULE: Only use itemId and locationId values present in the provided shop catalog. Never hallucinate IDs.
 If two catalog items match closely (e.g. 1L vs 2L, 20mg vs 40mg, Axio vs Noah brake pad), set confidenceBand="low" and return candidateOptions.
 If audio is noisy, quantity > 5x normal, or baki customer is unclear, set confidenceBand="medium" and mark uncertainFields.
-Return compact JSON matching:
+Return compact JSON ONLY matching:
 {
   "transcript": "exact Bangla/Banglish transcript",
   "intent": "setup_add|sale|baki_sale|baki_pay|restock|transfer|return_in|damage|override|query|undo|unknown",
@@ -40,6 +44,85 @@ Return compact JSON matching:
   ]
 }`;
 
+const VOICE_RESPONSE_SCHEMA = {
+  type: "object",
+  properties: {
+    transcript: { type: "string" },
+    intent: {
+      type: "string",
+      enum: [
+        "setup_add",
+        "sale",
+        "baki_sale",
+        "baki_pay",
+        "restock",
+        "transfer",
+        "return_in",
+        "damage",
+        "override",
+        "query",
+        "undo",
+        "unknown",
+      ],
+    },
+    confidence: { type: "number" },
+    confidenceBand: { type: "string", enum: ["high", "medium", "low"] },
+    replyBn: { type: "string" },
+    replyEn: { type: "string" },
+    lines: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          eventType: { type: "string" },
+          itemId: { type: "string" },
+          itemName: { type: "string" },
+          locationId: { type: "string" },
+          locationName: { type: "string" },
+          toLocationId: { type: "string" },
+          toLocationName: { type: "string" },
+          qty: { type: "number" },
+          uom: { type: "string" },
+          unitPrice: { type: "number" },
+          buyCost: { type: "number" },
+          partyName: { type: "string" },
+          bakiAmount: { type: "number" },
+          uncertainFields: { type: "array", items: { type: "string" } },
+          candidateOptions: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                itemId: { type: "string" },
+                label: { type: "string" },
+                locationName: { type: "string" },
+                qty: { type: "number" },
+                sellPrice: { type: "number" },
+              },
+            },
+          },
+        },
+        required: ["id", "eventType", "itemName", "locationName", "qty", "uom"],
+      },
+    },
+  },
+  required: ["transcript", "intent", "confidence", "confidenceBand", "replyBn", "replyEn", "lines"],
+};
+
+function parseJsonSafe<T>(raw: string | null | undefined): T | null {
+  if (!raw) return null;
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "");
+  try {
+    return JSON.parse(cleaned) as T;
+  } catch {
+    return null;
+  }
+}
+
 export async function callGeminiVoice(params: {
   audioBase64?: string;
   mimeType?: string;
@@ -50,74 +133,75 @@ export async function callGeminiVoice(params: {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
 
-  const model = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
+  const model = process.env.GEMINI_MODEL || DEFAULT_MULTIMODAL_MODEL;
   const started = Date.now();
 
-  const parts: Array<Record<string, unknown>> = [
-    { text: `SHOP CATALOG CONTEXT:\n${params.catalogContext}` },
+  const inputBlocks: Array<Record<string, unknown>> = [
+    { type: "text", text: `SHOP CATALOG CONTEXT:\n${params.catalogContext}` },
   ];
 
   if (params.audioBase64 && params.mimeType) {
-    parts.push({
-      inlineData: {
-        mimeType: params.mimeType,
-        data: params.audioBase64,
-      },
+    inputBlocks.push({
+      type: "audio",
+      mime_type: params.mimeType,
+      data: params.audioBase64,
     });
-    parts.push({ text: "Transcribe and parse this Bangladeshi shopkeeper voice clip into JSON." });
+    inputBlocks.push({
+      type: "text",
+      text: "Transcribe and parse this Bangladeshi shopkeeper voice clip into JSON.",
+    });
   } else if (params.transcriptText) {
-    parts.push({ text: `UTTERANCE: ${params.transcriptText}` });
+    inputBlocks.push({ type: "text", text: `UTTERANCE: ${params.transcriptText}` });
   } else {
     return null;
   }
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: VOICE_SYSTEM_PROMPT }] },
-        contents: [{ role: "user", parts }],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-          thinkingConfig: { thinkingBudget: 0 }, // Critical cost guardrail: disable thinking tokens!
-        },
-      }),
-    }
-  );
+  try {
+    const ai = new GoogleGenAI({ apiKey });
+    const interaction = await ai.interactions.create({
+      model,
+      store: false,
+      system_instruction: VOICE_SYSTEM_PROMPT,
+      input: inputBlocks as never,
+      generation_config: {
+        thinking_level: "minimal",
+      },
+      response_format: VOICE_RESPONSE_SCHEMA,
+    });
 
-  if (!res.ok) return null;
-  const json = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
-  };
+    const parsed = parseJsonSafe<Omit<ParsedVoiceResponse, "telemetry">>(interaction.output_text);
+    if (!parsed) return null;
 
-  const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) return null;
+    const usage = interaction.usage;
+    const inputTokens = usage?.total_input_tokens ?? 800;
+    const outputTokens = usage?.total_output_tokens ?? 60;
+    // Gemini Helium list pricing ($1.50/1M input, $7.50/1M output)
+    const usd = (inputTokens * 1.5 + outputTokens * 7.5) / 1_000_000;
 
-  const parsed = JSON.parse(text) as Omit<ParsedVoiceResponse, "telemetry">;
-  const inputTokens = json.usageMetadata?.promptTokenCount ?? 800;
-  const outputTokens = json.usageMetadata?.candidatesTokenCount ?? 60;
-  const audioToks = Math.round((params.audioSeconds ?? 0) * 32);
-  const textInToks = Math.max(0, inputTokens - audioToks);
-  const usd = (audioToks * 0.5 + textInToks * 0.25 + outputTokens * 1.5) / 1_000_000;
+    const provider: TokenTelemetry["provider"] =
+      model === "gemini-3.5-flash-lite"
+        ? "gemini-3.5-flash-lite"
+        : model === "gemini-3.1-flash-lite"
+        ? "gemini-3.1-flash-lite"
+        : "gemini-helium";
 
-  const telemetry: TokenTelemetry = {
-    provider: "gemini-3.1-flash-lite",
-    inputTokens,
-    outputTokens,
-    audioSeconds: params.audioSeconds,
-    estimatedBdt: Number((usd * BDT_PER_USD).toFixed(4)),
-    latencyMs: Date.now() - started,
-  };
+    const telemetry: TokenTelemetry = {
+      provider,
+      inputTokens,
+      outputTokens,
+      audioSeconds: params.audioSeconds,
+      estimatedBdt: Number((usd * BDT_PER_USD).toFixed(4)),
+      latencyMs: Date.now() - started,
+    };
 
-  return {
-    ...parsed,
-    lines: Array.isArray(parsed.lines) ? parsed.lines : [],
-    telemetry,
-  };
+    return {
+      ...parsed,
+      lines: Array.isArray(parsed.lines) ? parsed.lines : [],
+      telemetry,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function callSarvamRescueStt(audioBase64: string, mimeType: string): Promise<string | null> {
@@ -154,49 +238,45 @@ export async function callGeminiImageVision(params: {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
 
-  const model = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
+  const model = process.env.GEMINI_MODEL || DEFAULT_MULTIMODAL_MODEL;
   const promptByTrigger: Record<typeof params.trigger, string> = {
     challan_ocr:
       "Read this Bangladeshi supplier memo/challan. Extract each item, qty, uom, and buyCost/unitPrice into PENDING_DRAFT lines. Flag handwritten or blurry digits in uncertainFields.",
     part_match:
-      "Identify this loose hardware/spare part or product and match it against SHOP CATALOG CONTEXT. Return best matching candidateOptions.",
+      "Identify this loose hardware/spare part or car part and match it against SHOP CATALOG CONTEXT. Return best matching candidateOptions.",
     label_read:
-      "Read this medicine box/strip/IMEI/pesticide/product label. Extract brand, strength/spec, batch, expiry or serial into itemName and lines.",
+      "Read this medicine box/strip/IMEI/pesticide/part label. Extract brand, strength/spec, batch, expiry or serial into itemName and lines.",
     variant_ref:
       "Describe this garment/product variant (design, color, rough category) concisely in Bangla and English.",
     rack_anchor:
       "Summarize the visible shelf/rack items as a quick overview draft without committing stock automatically.",
   };
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: "user",
-            parts: [
-              { text: `${VOICE_SYSTEM_PROMPT}\n\nTASK: ${promptByTrigger[params.trigger]}\n\n${params.catalogContext}` },
-              { inlineData: { mimeType: params.mimeType, data: params.imageBase64 } },
-            ],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-          thinkingConfig: { thinkingBudget: 0 },
+  try {
+    const ai = new GoogleGenAI({ apiKey });
+    const interaction = await ai.interactions.create({
+      model,
+      store: false,
+      system_instruction: VOICE_SYSTEM_PROMPT,
+      input: [
+        {
+          type: "text",
+          text: `TASK: ${promptByTrigger[params.trigger]}\n\n${params.catalogContext}`,
         },
-      }),
-    }
-  );
+        {
+          type: "image",
+          mime_type: params.mimeType,
+          data: params.imageBase64,
+        },
+      ] as never,
+      generation_config: {
+        thinking_level: "minimal",
+      },
+      response_format: VOICE_RESPONSE_SCHEMA,
+    });
 
-  if (!res.ok) return null;
-  const json = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-  const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) return null;
-  return JSON.parse(text) as Partial<ParsedVoiceResponse>;
+    return parseJsonSafe<Partial<ParsedVoiceResponse>>(interaction.output_text);
+  } catch {
+    return null;
+  }
 }

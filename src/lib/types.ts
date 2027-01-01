@@ -212,7 +212,13 @@ export interface PendingDraft {
 }
 
 export interface TokenTelemetry {
-  provider: "gemini-3.1-flash-lite" | "sarvam-saaras-v4" | "local-parser";
+  provider:
+    | "gemini-live-1"
+    | "gemini-helium"
+    | "gemini-3.5-flash-lite"
+    | "gemini-3.1-flash-lite"
+    | "sarvam-saaras-v4"
+    | "local-parser";
   inputTokens: number;
   outputTokens: number;
   audioSeconds?: number;
