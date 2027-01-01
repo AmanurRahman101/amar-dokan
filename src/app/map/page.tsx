@@ -6,7 +6,7 @@ import { StickyUndoBanner } from "@/components/voice/GuardrailCards";
 
 export default function MapPage() {
   return (
-    <div className="p-4 sm:p-6 space-y-4">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-4">
       <StickyUndoBanner />
       <InventoryTable />
     </div>

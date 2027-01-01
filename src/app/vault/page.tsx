@@ -11,7 +11,10 @@ import {
   ShieldCheck,
   Trash2,
   Unlock,
+  Upload,
   UserCheck,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import {
   getBrowserGeminiKey,
@@ -42,10 +45,13 @@ export default function VaultPage() {
     unlockOwner,
     lockOwner,
     setStaffMode,
+    ttsEnabled,
+    setTtsEnabled,
     pendingSyncCount,
     lastTelemetry,
     runtimeHealth,
     saveShopProfile,
+    importCsvText,
     wipeActiveShop,
   } = useShop();
 
@@ -57,6 +63,8 @@ export default function VaultPage() {
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [browserApiKey, setBrowserApiKey] = useState(() => getBrowserGeminiKey());
   const [apiKeySaved, setApiKeySaved] = useState(false);
+  const [csvImportMsg, setCsvImportMsg] = useState<string | null>(null);
+  const csvFileRef = React.useRef<HTMLInputElement | null>(null);
 
   const metrics = useMemo(() => {
     let grossRevenue = 0;
@@ -154,7 +162,22 @@ export default function VaultPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 space-y-5 max-w-4xl">
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+      <input
+        ref={csvFileRef}
+        type="file"
+        accept=".csv,text/csv"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          const count = await importCsvText(await file.text());
+          setCsvImportMsg(
+            lang === "bn" ? `${count}টি মাল CSV থেকে যোগ হয়েছে।` : `Imported ${count} items from CSV.`
+          );
+        }}
+        className="hidden"
+      />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold text-ink-primary">{t(COPY.nav.vault, lang)}</h1>
@@ -165,14 +188,22 @@ export default function VaultPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setTtsEnabled(!ttsEnabled)}
+            className="px-3 py-2 rounded-xl bg-rail text-ink-primary text-xs font-semibold flex items-center gap-1.5 hover:bg-border-subtle interactive-surface"
+          >
+            {ttsEnabled ? <Volume2 className="h-4 w-4 text-voice" strokeWidth={1.75} /> : <VolumeX className="h-4 w-4 text-ink-muted" strokeWidth={1.75} />}
+            {ttsEnabled ? (lang === "bn" ? "ভয়েস উত্তর চালু" : "Voice reply on") : (lang === "bn" ? "ভয়েস বন্ধ" : "Voice muted")}
+          </button>
           <button
             type="button"
             onClick={() => setStaffMode()}
-            className="px-3.5 py-2 rounded-xl bg-rail text-ink-primary text-xs font-semibold flex items-center gap-1.5 hover:bg-border-subtle interactive-surface"
+            className="px-3 py-2 rounded-xl bg-rail text-ink-primary text-xs font-semibold flex items-center gap-1.5 hover:bg-border-subtle interactive-surface"
           >
             <UserCheck className="h-4 w-4" strokeWidth={1.75} />
-            {lang === "bn" ? "কর্মচারী মোড দিন" : "Switch to Staff"}
+            {lang === "bn" ? "কর্মচারী মোড" : "Staff mode"}
           </button>
           <button
             type="button"
@@ -180,7 +211,7 @@ export default function VaultPage() {
             className="px-3.5 py-2 rounded-xl bg-earth hover:bg-earth-hover text-ink-on-accent text-xs font-semibold flex items-center gap-1.5 interactive-surface"
           >
             <Lock className="h-3.5 w-3.5" strokeWidth={2} />
-            {lang === "bn" ? "লক করুন" : "Lock"}
+            {lang === "bn" ? "লক" : "Lock"}
           </button>
         </div>
       </div>
@@ -376,9 +407,21 @@ export default function VaultPage() {
         </form>
       </section>
 
-      {/* 1-Tap Export & Full Wipe Controls */}
-      <section className="rounded-2xl bg-surface border border-border-subtle p-4 flex flex-wrap items-center justify-between gap-3">
+      {/* 1-Tap Import, Export & Full Wipe Controls */}
+      <section className="rounded-2xl bg-surface border border-border-subtle p-4 space-y-3">
+        {csvImportMsg && (
+          <p className="text-xs font-semibold text-ok">{csvImportMsg}</p>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => csvFileRef.current?.click()}
+            className="px-3.5 py-2 rounded-xl bg-rail text-ink-primary hover:bg-border-subtle text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 interactive-surface"
+          >
+            <Upload className="h-4 w-4" strokeWidth={1.75} />
+            {lang === "bn" ? "CSV ইমপোর্ট" : "Import CSV"}
+          </button>
           <button
             type="button"
             onClick={async () => {
@@ -386,10 +429,10 @@ export default function VaultPage() {
               const json = await exportShopSnapshotJson(shop.id);
               triggerDownload(`${shop.id}-backup.json`, json, "application/json");
             }}
-            className="px-4 py-2.5 rounded-xl bg-rail text-ink-primary hover:bg-border-subtle text-sm font-semibold inline-flex items-center gap-2 interactive-surface"
+            className="px-3.5 py-2 rounded-xl bg-rail text-ink-primary hover:bg-border-subtle text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 interactive-surface"
           >
             <Download className="h-4 w-4" strokeWidth={1.75} />
-            {lang === "bn" ? "সম্পূর্ণ JSON ব্যাকআপ" : "Export JSON backup"}
+            {lang === "bn" ? "JSON ব্যাকআপ" : "JSON backup"}
           </button>
           <button
             type="button"
@@ -398,10 +441,10 @@ export default function VaultPage() {
               const csv = await exportShopInventoryCsv(shop.id);
               triggerDownload(`${shop.id}-inventory.csv`, csv, "text/csv;charset=utf-8");
             }}
-            className="px-4 py-2.5 rounded-xl bg-rail text-ink-primary hover:bg-border-subtle text-sm font-semibold inline-flex items-center gap-2 interactive-surface"
+            className="px-3.5 py-2 rounded-xl bg-rail text-ink-primary hover:bg-border-subtle text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 interactive-surface"
           >
             <Download className="h-4 w-4" strokeWidth={1.75} />
-            {lang === "bn" ? "স্টক CSV ডাউনলোড" : "Export CSV"}
+            {lang === "bn" ? "CSV ডাউনলোড" : "Export CSV"}
           </button>
         </div>
 
@@ -432,9 +475,10 @@ export default function VaultPage() {
             className="px-3.5 py-2 rounded-xl bg-danger-soft text-danger-ink hover:bg-danger hover:text-ink-on-accent text-xs font-semibold inline-flex items-center gap-1.5 interactive-surface"
           >
             <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-            {lang === "bn" ? "দোকানের সব তথ্য মুছুন" : "Wipe shop data"}
+            {lang === "bn" ? "সব তথ্য মুছুন" : "Wipe shop"}
           </button>
         )}
+        </div>
       </section>
     </div>
   );

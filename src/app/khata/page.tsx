@@ -140,7 +140,7 @@ export default function KhataPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 space-y-5 max-w-4xl">
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
       <StickyUndoBanner />
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
