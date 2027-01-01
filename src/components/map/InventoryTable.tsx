@@ -259,7 +259,7 @@ export function InventoryTable({ compact = false }: InventoryTableProps) {
       {/* Top Clean Toolbar: Heading + Action Buttons */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-baseline gap-2">
-          <h2 className="text-lg font-bold text-ink-primary">
+          <h2 className="font-display text-xl font-semibold text-ink-primary">
             {lang === "bn" ? "মালের তালিকা ও অবস্থান" : "Inventory & Locations"}
           </h2>
           <span className="text-xs font-semibold text-ink-muted tabular-nums">
@@ -589,7 +589,7 @@ export function InventoryTable({ compact = false }: InventoryTableProps) {
       </div>
 
       {/* PRODUCTION INVENTORY TABLE */}
-      <div className="rounded-2xl bg-surface border border-border-subtle overflow-hidden">
+      <div className="rounded-2xl bg-surface border border-border-subtle shadow-[var(--shadow-card)] overflow-hidden">
         {visibleRows.length === 0 ? (
           <div className="p-8 text-center space-y-2">
             <Package className="h-8 w-8 text-ink-muted mx-auto" strokeWidth={1.5} />
@@ -656,20 +656,27 @@ export function InventoryTable({ compact = false }: InventoryTableProps) {
                               </span>
                             )}
                           </div>
-                          {/* Mobile-only spot + price summary */}
-                          <p className="sm:hidden text-xs text-ink-muted mt-0.5 truncate tabular-nums">
-                            {spots.length > 0
-                              ? spots
-                                  .map(
-                                    (s) =>
-                                      `${lang === "bn" ? s.nameBn : s.nameEn} (${formatNumber(s.qty, lang)})`
-                                  )
-                                  .join(" · ")
-                              : lang === "bn"
-                              ? "জায়গা নেই"
-                              : "Unassigned"}
-                            {item.sellPrice > 0 ? ` · ${formatBdt(item.sellPrice, lang)}` : ""}
-                          </p>
+                          {/* Mobile-only price (never truncated) + shelf summary */}
+                          <div className="sm:hidden flex items-center gap-1.5 text-xs text-ink-muted mt-0.5 tabular-nums min-w-0">
+                            {item.sellPrice > 0 && (
+                              <span className="font-semibold text-ink-secondary shrink-0">
+                                {formatBdt(item.sellPrice, lang)}
+                              </span>
+                            )}
+                            <span className="truncate">
+                              {item.sellPrice > 0 ? "· " : ""}
+                              {spots.length > 0
+                                ? spots
+                                    .map(
+                                      (s) =>
+                                        `${lang === "bn" ? s.nameBn : s.nameEn} (${formatNumber(s.qty, lang)})`
+                                    )
+                                    .join(" · ")
+                                : lang === "bn"
+                                ? "জায়গা নেই"
+                                : "Unassigned"}
+                            </span>
+                          </div>
                           {/* Subtle category/spec on desktop */}
                           <p className="hidden sm:block text-xs text-ink-muted truncate">
                             {item.facets.spec || item.facets.genericName || item.category}
@@ -746,7 +753,7 @@ export function InventoryTable({ compact = false }: InventoryTableProps) {
                             type="button"
                             onClick={() => quickAdjustStock(item, 1, selectedLocId)}
                             aria-label={`Add 1 ${item.canonicalName}`}
-                            className="h-7 w-7 rounded-lg bg-rail hover:bg-voice-soft hover:text-voice text-ink-secondary flex items-center justify-center shrink-0 interactive-surface"
+                            className="h-7 w-7 rounded-lg bg-rail hover:bg-ok-soft hover:text-ok text-ink-secondary flex items-center justify-center shrink-0 interactive-surface"
                           >
                             <Plus className="h-3.5 w-3.5" strokeWidth={2.2} />
                           </button>

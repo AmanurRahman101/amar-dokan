@@ -1,5 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Hind_Siliguri, Plus_Jakarta_Sans } from "next/font/google";
+import {
+  Hind_Siliguri,
+  Newsreader,
+  Noto_Serif_Bengali,
+  Plus_Jakarta_Sans,
+} from "next/font/google";
 import { ShopProvider } from "@/components/providers/ShopProvider";
 import { AppShell } from "@/components/shell/AppShell";
 import "@/styles/globals.css";
@@ -15,6 +20,20 @@ const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-jakarta",
+  display: "swap",
+});
+
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-newsreader",
+  display: "swap",
+});
+
+const notoSerifBengali = Noto_Serif_Bengali({
+  subsets: ["bengali", "latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-noto-serif-bn",
   display: "swap",
 });
 
@@ -35,14 +54,17 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0F7A4D",
+  themeColor: "#1169A8",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="bn" className={`${hindSiliguri.variable} ${plusJakarta.variable}`}>
+    <html
+      lang="bn"
+      className={`${hindSiliguri.variable} ${plusJakarta.variable} ${newsreader.variable} ${notoSerifBengali.variable}`}
+    >
       <body>
         <ShopProvider>
           <AppShell>{children}</AppShell>

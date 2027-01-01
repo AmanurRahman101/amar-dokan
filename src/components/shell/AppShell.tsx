@@ -5,15 +5,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpen,
-  CloudOff,
   CheckCircle2,
   ChevronDown,
+  CloudOff,
+  Compass,
   Lock,
-  Map as MapIcon,
   Mic,
   PlusCircle,
   ShieldCheck,
   Store,
+  Table2,
   UserCheck,
   Volume2,
   VolumeX,
@@ -23,7 +24,7 @@ import { BRAND, COPY, t } from "@/lib/i18n/strings";
 
 const NAV_ITEMS = [
   { href: "/", key: "counter" as const, icon: Mic },
-  { href: "/map", key: "map" as const, icon: MapIcon },
+  { href: "/map", key: "map" as const, icon: Table2 },
   { href: "/khata", key: "khata" as const, icon: BookOpen },
   { href: "/vault", key: "vault" as const, icon: Lock },
 ];
@@ -47,7 +48,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [switcherOpen, setSwitcherOpen] = useState(false);
 
-  const isOnboarding = pathname === "/onboarding";
+  const normalizedPath = pathname.replace(/\/$/, "") || "/";
+  const isStandalone = normalizedPath === "/onboarding" || normalizedPath === "/showcase";
 
   if (!ready) {
     return (
@@ -61,36 +63,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (isOnboarding) {
+  if (isStandalone) {
     return <main className="min-h-dvh bg-canvas">{children}</main>;
   }
 
   return (
     <div className="min-h-dvh bg-canvas text-ink-primary flex flex-col lg:flex-row">
-      {/* Desktop Counter Left Rail */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 bg-rail border-r border-border-subtle sticky top-0 h-dvh p-4 justify-between">
+      {/* Desktop Counter Left Rail — airy frosted daylight paper */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 bg-surface border-r border-border-subtle sticky top-0 h-dvh p-4 justify-between z-20">
         <div className="space-y-6">
           {/* Brand + Active Shop Switcher */}
           <div className="space-y-3">
-            <div className="flex items-center gap-2.5 px-2">
-              <span className="h-9 w-9 rounded-xl bg-voice text-ink-on-accent flex items-center justify-center shrink-0">
+            <Link href="/" className="flex items-center gap-2.5 px-1.5 group">
+              <span className="h-9 w-9 rounded-xl bg-voice text-ink-on-accent flex items-center justify-center shrink-0 shadow-[var(--shadow-dock)]">
                 <Store className="h-5 w-5" strokeWidth={1.75} />
               </span>
               <div className="min-w-0">
-                <p className="text-base font-bold leading-tight truncate">
+                <p className="font-display text-[17px] font-semibold leading-tight truncate text-ink-primary group-hover:text-voice transition-colors">
                   {lang === "bn" ? BRAND.bn : BRAND.en}
                 </p>
                 <p className="text-xs text-ink-muted truncate">
                   {lang === "bn" ? shop?.nameBn : shop?.name}
                 </p>
               </div>
-            </div>
+            </Link>
 
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setSwitcherOpen((v) => !v)}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface border border-border-subtle text-sm font-medium text-ink-primary hover:border-border-strong interactive-surface"
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-elevated border border-border-subtle text-sm font-medium text-ink-primary hover:border-border-strong interactive-surface"
               >
                 <span className="truncate">
                   {lang === "bn" ? "দোকান বদলান / ডেমো" : "Switch shop / demo"}
@@ -99,14 +101,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
 
               {switcherOpen && (
-                <div className="absolute left-0 right-0 mt-1.5 z-40 rounded-xl bg-surface border border-border-strong p-1.5 shadow-[var(--shadow-float)] space-y-1">
+                <div className="absolute left-0 right-0 mt-1.5 z-40 rounded-2xl bg-surface border border-border-strong p-1.5 shadow-[var(--shadow-float)] space-y-1">
                   <button
                     type="button"
                     onClick={async () => {
                       await switchDemoPreset("mudir_dokan");
                       setSwitcherOpen(false);
                     }}
-                    className="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-rail interactive-surface"
+                    className="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-rail interactive-surface"
                   >
                     {lang === "bn" ? "মুদির দোকান (ডেমো)" : "Mudir Dokan (Demo)"}
                   </button>
@@ -116,7 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       await switchDemoPreset("hardware");
                       setSwitcherOpen(false);
                     }}
-                    className="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-rail interactive-surface"
+                    className="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-rail interactive-surface"
                   >
                     {lang === "bn" ? "হার্ডওয়্যার দোকান (ডেমো)" : "Hardware Shop (Demo)"}
                   </button>
@@ -126,7 +128,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       await switchDemoPreset("pharmacy");
                       setSwitcherOpen(false);
                     }}
-                    className="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-rail interactive-surface"
+                    className="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-rail interactive-surface"
                   >
                     {lang === "bn" ? "ফার্মেসি (ডেমো)" : "Pharmacy (Demo)"}
                   </button>
@@ -134,7 +136,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href="/onboarding"
                     onClick={() => setSwitcherOpen(false)}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-voice hover:bg-voice-soft interactive-surface"
+                    className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold text-voice hover:bg-voice-soft interactive-surface"
                   >
                     <PlusCircle className="h-4 w-4" strokeWidth={1.75} />
                     {lang === "bn" ? "নতুন দোকান শুরু করুন" : "Start fresh shop"}
@@ -144,18 +146,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          {/* 4-Surface Nav */}
+          {/* 4-Surface Nav + Story Showcase Link */}
           <nav aria-label="Main navigation" className="space-y-1">
             {NAV_ITEMS.map(({ href, key, icon: Icon }) => {
-              const active = pathname === href;
+              const active = normalizedPath === href;
               return (
                 <Link
                   key={href}
                   href={href}
                   className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-[15px] font-medium interactive-surface ${
                     active
-                      ? "bg-voice text-ink-on-accent"
-                      : "text-ink-secondary hover:bg-surface hover:text-ink-primary"
+                      ? "bg-voice text-ink-on-accent shadow-[var(--shadow-dock)]"
+                      : "text-ink-secondary hover:bg-rail hover:text-ink-primary"
                   }`}
                 >
                   <span className="flex items-center gap-3">
@@ -174,6 +176,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
               );
             })}
+
+            <div className="pt-2 mt-2 border-t border-border-subtle">
+              <Link
+                href="/showcase"
+                className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-ink-muted hover:bg-rail hover:text-ink-primary interactive-surface"
+              >
+                <Compass className="h-[17px] w-[17px] text-voice" strokeWidth={1.75} />
+                <span>{t(COPY.nav.showcase, lang)}</span>
+              </Link>
+            </div>
           </nav>
         </div>
 
@@ -183,7 +195,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setLang(lang === "bn" ? "en" : "bn")}
-              className="flex-1 py-2 px-3 rounded-xl bg-surface border border-border-subtle text-sm font-semibold text-ink-primary hover:border-border-strong interactive-surface"
+              className="flex-1 py-2 px-3 rounded-full bg-elevated border border-border-subtle text-sm font-semibold text-ink-primary hover:border-border-strong interactive-surface"
             >
               {lang === "bn" ? "English" : "বাংলা"}
             </button>
@@ -191,20 +203,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setTtsEnabled(!ttsEnabled)}
               aria-label={ttsEnabled ? "Mute voice replies" : "Enable voice replies"}
-              className={`p-2 rounded-xl border interactive-surface ${
+              className={`p-2 rounded-full border interactive-surface ${
                 ttsEnabled
                   ? "bg-voice-soft border-voice-border text-voice"
-                  : "bg-surface border-border-subtle text-ink-muted"
+                  : "bg-elevated border-border-subtle text-ink-muted"
               }`}
             >
-              {ttsEnabled ? <Volume2 className="h-4 w-4" strokeWidth={1.75} /> : <VolumeX className="h-4 w-4" strokeWidth={1.75} />}
+              {ttsEnabled ? (
+                <Volume2 className="h-4 w-4" strokeWidth={1.75} />
+              ) : (
+                <VolumeX className="h-4 w-4" strokeWidth={1.75} />
+              )}
             </button>
           </div>
 
-          <div className="flex items-center justify-between px-2.5 py-2 rounded-xl bg-surface border border-border-subtle text-xs">
+          <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-elevated border border-border-subtle text-xs">
             <span className="flex items-center gap-1.5 font-medium text-ink-secondary">
               {actorRole === "owner" ? (
-                <ShieldCheck className="h-4 w-4 text-voice" strokeWidth={1.75} />
+                <ShieldCheck className="h-4 w-4 text-ok" strokeWidth={1.75} />
               ) : (
                 <UserCheck className="h-4 w-4 text-warn" strokeWidth={1.75} />
               )}
@@ -227,7 +243,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-2 px-2 text-xs text-ink-muted">
             {online ? (
-              <CheckCircle2 className="h-3.5 w-3.5 text-voice shrink-0" strokeWidth={1.75} />
+              <CheckCircle2 className="h-3.5 w-3.5 text-ok shrink-0" strokeWidth={1.75} />
             ) : (
               <CloudOff className="h-3.5 w-3.5 text-warn shrink-0" strokeWidth={1.75} />
             )}
@@ -243,7 +259,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile Top Header (<1024px) */}
-      <header className="lg:hidden sticky top-0 z-30 bg-surface/95 backdrop-blur-sm border-b border-border-subtle px-4 py-2.5 flex items-center justify-between gap-2">
+      <header className="lg:hidden sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-border-subtle px-4 py-2.5 flex items-center justify-between gap-2">
         <div className="relative min-w-0">
           <button
             type="button"
@@ -260,7 +276,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </p>
               <p className="text-xs text-ink-muted flex items-center gap-1.5">
                 {online ? (
-                  <CheckCircle2 className="h-3 w-3 text-voice" strokeWidth={2} />
+                  <CheckCircle2 className="h-3 w-3 text-ok" strokeWidth={2} />
                 ) : (
                   <CloudOff className="h-3 w-3 text-warn" strokeWidth={2} />
                 )}
@@ -272,14 +288,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
 
           {switcherOpen && (
-            <div className="absolute left-0 mt-2 w-60 z-50 rounded-xl bg-surface border border-border-strong p-1.5 shadow-[var(--shadow-float)] space-y-1">
+            <div className="absolute left-0 mt-2 w-60 z-50 rounded-2xl bg-surface border border-border-strong p-1.5 shadow-[var(--shadow-float)] space-y-1">
               <button
                 type="button"
                 onClick={async () => {
                   await switchDemoPreset("mudir_dokan");
                   setSwitcherOpen(false);
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-rail"
+                className="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-rail"
               >
                 {lang === "bn" ? "মুদির দোকান (ডেমো)" : "Mudir Dokan (Demo)"}
               </button>
@@ -289,7 +305,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   await switchDemoPreset("hardware");
                   setSwitcherOpen(false);
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-rail"
+                className="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-rail"
               >
                 {lang === "bn" ? "হার্ডওয়্যার দোকান (ডেমো)" : "Hardware Shop (Demo)"}
               </button>
@@ -299,7 +315,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   await switchDemoPreset("pharmacy");
                   setSwitcherOpen(false);
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-rail"
+                className="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-rail"
               >
                 {lang === "bn" ? "ফার্মেসি (ডেমো)" : "Pharmacy (Demo)"}
               </button>
@@ -307,10 +323,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 href="/onboarding"
                 onClick={() => setSwitcherOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-voice hover:bg-voice-soft"
+                className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold text-voice hover:bg-voice-soft"
               >
                 <PlusCircle className="h-4 w-4" strokeWidth={1.75} />
                 {lang === "bn" ? "নতুন দোকান শুরু করুন" : "Start fresh shop"}
+              </Link>
+              <Link
+                href="/showcase"
+                onClick={() => setSwitcherOpen(false)}
+                className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium text-ink-secondary hover:bg-rail"
+              >
+                <Compass className="h-4 w-4 text-voice" strokeWidth={1.75} />
+                {t(COPY.nav.showcase, lang)}
               </Link>
             </div>
           )}
@@ -327,7 +351,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 : "bg-surface border-border-subtle text-ink-muted"
             }`}
           >
-            {ttsEnabled ? <Volume2 className="h-4 w-4" strokeWidth={1.75} /> : <VolumeX className="h-4 w-4" strokeWidth={1.75} />}
+            {ttsEnabled ? (
+              <Volume2 className="h-4 w-4" strokeWidth={1.75} />
+            ) : (
+              <VolumeX className="h-4 w-4" strokeWidth={1.75} />
+            )}
           </button>
           <button
             type="button"
@@ -340,17 +368,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Primary Content Area */}
-      <main className="flex-1 min-w-0 pb-24 lg:pb-6">
-        <div className="max-w-[1360px] mx-auto w-full">{children}</div>
+      <main className="flex-1 min-w-0 pb-24 lg:pb-8">
+        <div className="max-w-[1380px] mx-auto w-full">{children}</div>
       </main>
 
       {/* Mobile Bottom 4-Tab Bar (<1024px) */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-surface border-t border-border-subtle px-2 py-1.5 grid grid-cols-4 gap-1"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-surface/95 backdrop-blur-md border-t border-border-subtle px-2 py-1.5 grid grid-cols-4 gap-1"
       >
         {NAV_ITEMS.map(({ href, key, icon: Icon }) => {
-          const active = pathname === href;
+          const active = normalizedPath === href;
           return (
             <Link
               key={href}

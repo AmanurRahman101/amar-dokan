@@ -145,7 +145,7 @@ export default function KhataPage() {
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-ink-primary">{t(COPY.nav.khata, lang)}</h1>
+          <h1 className="font-display text-2xl font-semibold text-ink-primary">{t(COPY.nav.khata, lang)}</h1>
           <p className="text-sm text-ink-muted">
             {lang === "bn"
               ? "বাকি আদায়, ফ্রি হোয়াটসঅ্যাপ সাপ্লায়ার অর্ডার ও কর্মচারী ব্লাইন্ড স্পট-চেক"

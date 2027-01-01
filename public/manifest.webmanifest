@@ -4,8 +4,8 @@
   "description": "Voice-first spatial inventory and private khata for shops in Bangladesh.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#F6F8F6",
-  "theme_color": "#0F7A4D",
+  "background_color": "#F3F7FA",
+  "theme_color": "#1169A8",
   "orientation": "portrait-primary",
   "icons": [
     {

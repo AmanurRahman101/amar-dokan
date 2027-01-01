@@ -110,7 +110,7 @@ export default function VaultPage() {
             <span className="h-12 w-12 rounded-2xl bg-voice-soft text-voice flex items-center justify-center mx-auto">
               <Lock className="h-6 w-6" strokeWidth={1.75} />
             </span>
-            <h1 className="text-xl font-bold text-ink-primary">{t(COPY.vault.lockedTitle, lang)}</h1>
+            <h1 className="font-display text-2xl font-semibold text-ink-primary">{t(COPY.vault.lockedTitle, lang)}</h1>
             <p className="text-sm text-ink-muted">{t(COPY.vault.lockedSubtitle, lang)}</p>
           </div>
 
@@ -157,7 +157,7 @@ export default function VaultPage() {
     <div className="p-4 sm:p-6 space-y-5 max-w-4xl">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-ink-primary">{t(COPY.nav.vault, lang)}</h1>
+          <h1 className="font-display text-2xl font-semibold text-ink-primary">{t(COPY.nav.vault, lang)}</h1>
           <p className="text-sm text-ink-muted">
             {lang === "bn"
               ? "কেনা দাম, আনুমানিক লাভ, কর্মচারীর অডিট ও সম্পূর্ণ ডেটা নিয়ন্ত্রণ"
@@ -177,7 +177,7 @@ export default function VaultPage() {
           <button
             type="button"
             onClick={lockOwner}
-            className="px-3.5 py-2 rounded-xl bg-ink-primary text-ink-on-accent text-xs font-semibold flex items-center gap-1.5 interactive-surface"
+            className="px-3.5 py-2 rounded-xl bg-earth hover:bg-earth-hover text-ink-on-accent text-xs font-semibold flex items-center gap-1.5 interactive-surface"
           >
             <Lock className="h-3.5 w-3.5" strokeWidth={2} />
             {lang === "bn" ? "লক করুন" : "Lock"}

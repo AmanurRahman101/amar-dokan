@@ -26,7 +26,7 @@ export function StickyUndoBanner() {
       key={undoBanner.key}
       role="status"
       aria-live="polite"
-      className="relative overflow-hidden rounded-2xl bg-ink-primary text-ink-on-accent px-4 py-3 shadow-[var(--shadow-float)]"
+      className="relative overflow-hidden rounded-2xl bg-earth text-ink-on-accent px-4 py-3 shadow-[var(--shadow-float)]"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-start gap-2.5 min-w-0">
@@ -159,7 +159,7 @@ function DraftReviewCard({ draft }: { draft: PendingDraft }) {
   };
 
   return (
-    <div className="rounded-2xl bg-surface border border-warn-border p-4 space-y-3.5">
+    <div className="rounded-2xl bg-surface border border-warn-border p-4 space-y-3.5 shadow-[var(--shadow-card)]">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5 min-w-0">
           {isClarify ? (

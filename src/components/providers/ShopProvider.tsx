@@ -21,6 +21,7 @@ import {
   updateShopSettings,
   wipeShopData,
 } from "@/lib/db/dexie";
+import { formatQty } from "@/lib/i18n/strings";
 import { parseLocalUtterance } from "@/lib/ai/localParser";
 import { buildCompactCatalogContext, searchTopKCatalog } from "@/lib/search/catalogSearch";
 import {
@@ -974,8 +975,12 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       highlightOnMap(locId, item.id);
       showUndo(
         ev.eventId,
-        delta < 0 ? `১ ${item.baseUom} ${item.canonicalNameBn} বিক্রি` : `১ ${item.baseUom} ${item.canonicalNameBn} যোগ হয়েছে`,
-        delta < 0 ? `Sold 1 ${item.baseUom} ${item.canonicalName}` : `Added 1 ${item.baseUom} ${item.canonicalName}`
+        delta < 0
+          ? `${formatQty(1, item.baseUom, "bn")} ${item.canonicalNameBn} বিক্রি`
+          : `${formatQty(1, item.baseUom, "bn")} ${item.canonicalNameBn} যোগ হয়েছে`,
+        delta < 0
+          ? `Sold ${formatQty(1, item.baseUom, "en")} ${item.canonicalName}`
+          : `Added ${formatQty(1, item.baseUom, "en")} ${item.canonicalName}`
       );
     },
     [actorName, actorRole, balances, highlightOnMap, locations, refresh, shop, showUndo]

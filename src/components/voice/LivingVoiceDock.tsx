@@ -169,7 +169,7 @@ export function LivingVoiceDock() {
   return (
     <section
       aria-label="Voice Command Dock"
-      className="rounded-2xl bg-surface border border-border-subtle p-4 space-y-3"
+      className="rounded-2xl bg-surface border border-border-subtle p-4 space-y-3 shadow-[var(--shadow-card)]"
     >
       <input
         ref={fileInputRef}

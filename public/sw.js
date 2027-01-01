@@ -1,5 +1,14 @@
-const CACHE_NAME = "amar-dokan-shell-v2";
-const SHELL_URLS = ["./", "./map/", "./khata/", "./vault/", "./onboarding/", "./manifest.webmanifest", "./icon.svg"];
+const CACHE_NAME = "amar-dokan-shell-v3";
+const SHELL_URLS = [
+  "./",
+  "./map/",
+  "./khata/",
+  "./vault/",
+  "./onboarding/",
+  "./showcase/",
+  "./manifest.webmanifest",
+  "./icon.svg",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

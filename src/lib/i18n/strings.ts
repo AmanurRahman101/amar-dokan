@@ -67,6 +67,7 @@ export const COPY = {
     map: { bn: "স্টক তালিকা", en: "Inventory" },
     khata: { bn: "বাকি ও খাতা", en: "Khata" },
     vault: { bn: "মালিক ভল্ট", en: "Owner Vault" },
+    showcase: { bn: "পরিচিতি", en: "Overview" },
   },
   status: {
     synced: { bn: "সিংক আছে", en: "Synced" },
@@ -90,8 +91,8 @@ export const COPY = {
     walkTour: { bn: "দোকান চেনান", en: "Walk & Talk" },
     photo: { bn: "ছবি / চালান", en: "Photo / Memo" },
     speakPlaceholder: {
-      bn: "যেমন: ২টা লাক্স আর রহিম ভাইকে ৫ কেজি মিনিকেট বাকি...",
-      en: "e.g., Sold 2 Lux and 5 kg Miniket baki to Rahim...",
+      bn: "যেমন: ২টা লাক্স বিক্রি...",
+      en: "e.g., Sold 2 Lux...",
     },
   },
   map: {

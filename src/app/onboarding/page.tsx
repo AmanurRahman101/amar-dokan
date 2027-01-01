@@ -76,7 +76,7 @@ export default function OnboardingPage() {
         {step === 1 ? (
           <div className="space-y-6">
             <div className="space-y-1.5">
-              <h1 className="text-2xl font-bold text-ink-primary">
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold text-ink-primary">
                 {lang === "bn" ? "৩০ সেকেন্ডে আপনার দোকান সেটআপ করুন" : "Set up your shop in 30 seconds"}
               </h1>
               <p className="text-sm text-ink-muted">
